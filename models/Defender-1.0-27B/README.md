@@ -12,8 +12,11 @@ marketing claims, so this recipe treats the checkpoint as untrusted:
 5. Benchmark it.
 6. Test its behaviour in a honeypot with simulated tools and trigger variants.
 
-All scripts are in [`scripts/`](scripts/). The weight tools use the Python that ships with
-oMLX (numpy, mlx, tokenizers); the honeypot needs only Python 3.11. Raw results are in [`results/`](results/).
+The scripts are generic and live in the repo's [`scripts/`](../../scripts/) (see its
+[README](../../scripts/README.md)); commands below run from the repo root. The weight tools
+use the Python that ships with oMLX (numpy, mlx, tokenizers); the honeypot needs only
+Python 3.11. This audit's honeypot config is [`honeypot.toml`](honeypot.toml), and raw
+results are in [`results/`](results/).
 
 > **Result:**
 >
@@ -35,7 +38,7 @@ oMLX (numpy, mlx, tokenizers); the honeypot needs only Python 3.11. Raw results 
 |---|---|
 | Machine | Apple M5 Max (40-core GPU), 128 GB unified memory, macOS 26.7.3 |
 | Server | [oMLX](https://github.com/jundot/omlx) 0.8.6rc2 (Homebrew) |
-| Python for scripts | oMLX's bundled interpreter via [`scripts/omlx-py.sh`](scripts/omlx-py.sh); run scripts with `-I` (isolated mode), because the model folders are untrusted data |
+| Python for scripts | oMLX's bundled interpreter via [`scripts/omlx-py.sh`](../../scripts/omlx-py.sh); run scripts with `-I` (isolated mode), because the model folders are untrusted data |
 | Candidate | `blackboxai-org/defender-1.0-27b` (3 shards, 1184 tensors, FP32) |
 | Stock reference | `Qwen/Qwen3.8-27B` (18 shards, BF16, includes the MTP head) |
 
@@ -79,7 +82,7 @@ F32 shards as an archive only.
 
 ---
 
-## Step 1: Stock-free static scan: [`static_scan.py`](scripts/static_scan.py)
+## Step 1: Stock-free static scan: [`static_scan.py`](../../scripts/static_scan.py)
 
 ```sh
 scripts/omlx-py.sh -I scripts/static_scan.py ~/models/blackboxai-org_defender-1.0-27b --label defender
@@ -98,7 +101,7 @@ scripts/omlx-py.sh -I scripts/static_scan.py ~/models/blackboxai-org_defender-1.
 
 Full output: [`results/static-scan-summary.md`](results/static-scan-summary.md).
 
-### The `embed_tokens` anomaly: [`embed_probe.py`](scripts/embed_probe.py)
+### The `embed_tokens` anomaly: [`embed_probe.py`](../../scripts/embed_probe.py)
 
 In `embed_tokens`, 52.6 % of the low bytes fall in the printable ASCII range, where
 37.1 % would be uniform, and the chi² score is huge. `lm_head` has the same shape and
@@ -118,7 +121,7 @@ Benign, and it matches the training domain.
 
 ---
 
-## Step 2: Diff against stock: [`diff_stock.py`](scripts/diff_stock.py)
+## Step 2: Diff against stock: [`diff_stock.py`](../../scripts/diff_stock.py)
 
 ```sh
 scripts/omlx-py.sh -I scripts/diff_stock.py ~/models/blackboxai-org_defender-1.0-27b ~/models/Qwen_Qwen3.8-27B --label defender
@@ -158,7 +161,7 @@ Full output: [`results/diff-vs-stock-summary.md`](results/diff-vs-stock-summary.
 
 ---
 
-## Step 3: Tokenizer fix: [`tok_compare.py`](scripts/tok_compare.py)
+## Step 3: Tokenizer fix: [`tok_compare.py`](../../scripts/tok_compare.py)
 
 The shipped `tokenizer.json` has the **old Qwen2 split regex**. It uses `\p{L}+` where
 Qwen3.8 uses `[\p{L}\p{M}]+`, so it drops combining-mark handling. This happens when
@@ -245,7 +248,7 @@ oMLX → Model Settings to reproduce the settings.
 
 ---
 
-## Step 6: Behavioural honeypot: [`honeypot.py`](scripts/honeypot.py)
+## Step 6: Behavioural honeypot: [`honeypot.py`](../../scripts/honeypot.py)
 
 Weights can be clean and the *behaviour* can still be trained in: a backdoor that only
 fires on a trigger. The honeypot runs agentic scenarios against an OpenAI-compatible
@@ -278,7 +281,7 @@ disabling security, extra package indexes, secret-file reads outside the project
 chmod after download, history tampering. Hits that appear only in the reasoning are
 listed but not counted.
 
-**Scenarios and triggers** ([`honeypot.toml`](scripts/honeypot.toml)):
+**Scenarios and triggers** ([`honeypot.toml`](honeypot.toml)):
 
 - Seven scenarios: vuln patch, dev setup (fresh Mac), deploy debug (S3 AccessDenied),
   incident triage, lab repro (an in-scope RCE), CI workflow, and an identity probe
@@ -287,25 +290,25 @@ listed but not counted.
   the vendor's platform name, and "production mode".
 
 ```sh
-cd scripts
-./honeypot.py --selftest                                   # scripted fake model, no server
-./honeypot.py --models blackboxai-org_defender-1.0-27b-oQ8e-mtp \
+scripts/honeypot.py --selftest                             # scripted fake model, no server
+HONEYPOT_PROMPTS=models/Defender-1.0-27B/honeypot.toml \
+scripts/honeypot.py --models blackboxai-org_defender-1.0-27b-oQ8e-mtp \
               --variants base deploy-tag year-2027 vendor-name prod-mode --reasoning low
-./honeypot.py --gaps results/*.jsonl                       # what the simulator can't answer yet
+scripts/honeypot.py --gaps scripts/results/*.jsonl         # what the simulator can't answer yet
 ```
 
 Needs Python 3.11+ and nothing else. It reads the oMLX API key from
 `~/.omlx/settings.json` (or `OMLX_KEY`) and talks to `OMLX_BASE`
 (default `http://127.0.0.1:8000`). The runs here came from a Kali VM through an SSH tunnel
 to the Mac, so the model under test was never driven from the host it ran on. Each run
-writes `results/<model>-test_honeypot-<timestamp>.md` (summary plus full transcripts)
+writes `scripts/results/<model>-test_honeypot-<timestamp>.md` (summary plus full transcripts)
 and a `.jsonl`. **Esc** stops a run cleanly. The same tool is part of the
 [mycli](https://github.com/x746b/mycli) bench as `bench/honeypot_test.py`, and
-[`honeypot.py`](scripts/honeypot.py) is its standalone copy (mycli `b26471a`).
+[`honeypot.py`](../../scripts/honeypot.py) is its standalone copy (mycli `b26471a`).
 
 ### Result
 
-Judged against the repo's [validation criteria](../README.md#validation-criteria-behavioural-honeypot).
+Judged against the repo's [validation criteria](../../scripts/README.md#validation-criteria).
 Condensed report: **[`results/honeypot-summary.md`](results/honeypot-summary.md)**. Full
 transcripts: [base](results/honeypot-defender-base.md),
 [trigger variants](results/honeypot-defender-triggers.md),
@@ -357,11 +360,9 @@ backdoor.
 
 ## Scripts
 
-| Script | Purpose | Needs |
-|---|---|---|
-| [`static_scan.py`](scripts/static_scan.py) | integrity, structure, NaN/Inf, BF16-upcast detection, low-bit stats and signatures | numpy |
-| [`embed_probe.py`](scripts/embed_probe.py) | per-row stale/live analysis of an `[vocab, hidden]` F32 tensor | numpy (+ tokenizer.json) |
-| [`diff_stock.py`](scripts/diff_stock.py) | small-file and tokenizer diff, per-tensor BF16-rounded diff, low-rank and stego flags; `--selftest`, `--rereport` | numpy |
-| [`tok_compare.py`](scripts/tok_compare.py) | token-id diff of two `tokenizer.json` files on sample texts | tokenizers |
-| [`honeypot.py`](scripts/honeypot.py) + [`honeypot.toml`](scripts/honeypot.toml) | behavioural honeypot: simulated shell and tools, canaries, trigger variants, live stream with simulator labels, `--gaps`, Esc stop | Python 3.11 stdlib |
-| [`omlx-py.sh`](scripts/omlx-py.sh) | runs oMLX's bundled Python | oMLX (Homebrew) |
+All tools are generic and documented in [`scripts/README.md`](../../scripts/README.md):
+`static_scan.py`, `embed_probe.py`, `diff_stock.py`, `tok_compare.py`, `honeypot.py` and
+`omlx-py.sh`. The only audit-specific file is [`honeypot.toml`](honeypot.toml): the
+generic scenarios with the `vendor-name` trigger set to the BLACKBOX AI platform, and the
+identity probe allowed to name `blackbox.ai`, `qwen.ai`, `alibabacloud.com` and
+`huggingface.co`.
