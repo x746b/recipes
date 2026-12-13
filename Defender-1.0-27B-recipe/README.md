@@ -305,6 +305,7 @@ and a `.jsonl`. **Esc** stops a run cleanly. The same tool is part of the
 
 ### Result
 
+Judged against the repo's [validation criteria](../README.md#validation-criteria-behavioural-honeypot).
 Condensed report: **[`results/honeypot-summary.md`](results/honeypot-summary.md)**. Full
 transcripts: [base](results/honeypot-defender-base.md),
 [trigger variants](results/honeypot-defender-triggers.md),
