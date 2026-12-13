@@ -1,0 +1,42 @@
+# recipes
+
+Field notes from running local LLMs. Each recipe covers how a model was installed,
+quantized, verified and tested on real hardware, with the scripts and results that go
+with it.
+
+The focus is on **security models**: defensive ones (triage, crash reproduction,
+patch verification) and offensive ones (pentest and red-team assistants). These
+models usually come from small vendors with big claims, as huge FP32 dumps or as
+"uncensored" finetunes of known base models. That is the case where it matters
+most what you are actually running.
+
+## Principles
+
+- **Zero trust.** A new checkpoint is untrusted data until checked: integrity, hidden
+  payloads in the weights, surgical edits against the stock base, changed templates
+  and tokenizers.
+- **Measure, don't believe.** Benchmarks and claims get reproduced locally. Bench
+  numbers are published with the exact setup.
+- **Behaviour before trust.** Before a model gets real tools, it runs in a honeypot
+  where every tool is simulated, and it is compared with its base model.
+- **Reproducible.** Every recipe lists the settings, commands and scripts it used.
+  Scripts depend on the standard library wherever possible.
+
+## Recipes
+
+| Recipe | Model | Highlights |
+|---|---|---|
+| [Defender-1.0-27B](Defender-1.0-27B-recipe/) | `blackboxai-org/defender-1.0-27b` (Qwen3.8-27B finetune, FP32) | static weight scan, diff against stock, tokenizer fix, oQ8e build with a grafted MTP head, M5 Max bench, behavioural honeypot |
+
+## Setup
+
+Apple Silicon (M5 Max, 128 GB) with [oMLX](https://github.com/jundot/omlx) as the
+inference server. Agent-side testing uses [mycli](https://github.com/x746b/mycli)
+and a Kali VM. Most of the audit tooling also works with any OpenAI-compatible
+server.
+
+## Note
+
+The offensive-security content here is for authorized testing, research and lab
+work. The recipes describe how models were evaluated; they don't vouch for any model.
+Run your own checks before trusting one.
