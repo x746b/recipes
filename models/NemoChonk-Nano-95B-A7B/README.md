@@ -1,33 +1,20 @@
-# Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) on Apple Silicon: day-one oMLX patch + MLX conversion
+# Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) on Apple Silicon with oMLX
 
-`mistralai/NemoChonk-Nano-95B-A7B-Preview` ("Mistral 5 Nano Preview") was released on
-2026-12-17: 95.2B total / 6.7B active parameters, text and image input, 1M-token context
-and a built-in depth-3 MTP head. Mistral publishes it only in its own format for its vLLM
-fork, and no released oMLX could load it on day one.
+`mistralai/NemoChonk-Nano-95B-A7B-Preview` was released on 2026-12-17: 95.2B total /
+6.7B active parameters, text and image input, 1M-token context and a built-in depth-3 MTP
+head. Mistral ships it only in its own format, and no oMLX release could load it.
 
-This recipe gets it running in oMLX the same evening:
+This recipe runs it on Homebrew oMLX 0.8.6rc2 with a backport of the upstream support. The
+model is converted to MLX without re-quantizing its MXFP4 experts.
 
-1. Check what the release actually contains.
-2. Download it pinned to the release commit and verify the hashes.
-3. Patch Homebrew oMLX 0.8.6rc2 with upstream PR #6567, rebased onto the release.
-4. Convert the Mistral checkpoint to MLX (12 seconds).
-5. Benchmark it with Lightning MTP.
-
-It is an **official release from Mistral**, so there is no zero-trust weight audit here
-(compare the [Defender-1.0-27B recipe](../Defender-1.0-27B/)). Integrity is checked
-against the hashes Hugging Face lists for each file.
-
-> **Result:**
+> **Result (M5 Max, Lightning MTP on):**
 >
-> - **Runs in oMLX 0.8.6rc2** with a rebased copy of upstream PR #6567 applied
->   through [`brew-apply-prs.sh`](https://github.com/x746b/omlx/blob/main/scripts/brew-apply-prs.sh).
->   The patch is reversible and goes away with the next `brew upgrade`.
-> - **Conversion:** 12 s and 18 GB of RAM turn the 63.3 GB Mistral checkpoint into a
->   58.4 GB MLX folder. The MXFP4 experts are copied as they are, the FP8 trunk becomes
->   affine 8-bit, and the MTP head and vision tower are kept.
-> - **Speed (M5 Max, Lightning MTP on):** **86 tok/s** generation and **~2,460 tok/s**
->   prefill at PP1024/TG128, still ~2,040 tok/s prefill at 32k. 178 tok/s total with 4
->   parallel requests. Peak memory is 56–59 GB, which leaves plenty of room on 128 GB.
+> - **Prefill:** 2,660 tok/s at 1k, 3,270 tok/s at 8k, 2,920 tok/s at 32k.
+> - **Generation:** 110 tok/s at 1k, 83–121 tok/s up to 32k.
+> - **Memory:** 56–59 GB peak.
+> - **Conversion:** 12–18 s; 63.3 GB → 58.4 GB.
+> - Also covered: Blackfrost's refusal-removed **DERISKED** finetune, audited tensor by
+>   tensor. It is exactly as described and gives identical speed.
 
 ---
 
@@ -35,53 +22,41 @@ against the hashes Hugging Face lists for each file.
 
 | | |
 |---|---|
-| Machine | Apple M5 Max (40-core GPU), 128 GB unified memory, macOS 26.7.3 |
-| Server | [oMLX](https://github.com/jundot/omlx) 0.8.6rc2 (Homebrew), patched with PR #6567 rebased onto the release ([x746b/omlx](https://github.com/x746b/omlx)) |
-| Source | `mistralai/NemoChonk-Nano-95B-A7B-Preview` @ `9cd610c3f4de49ebdaed5ca745acee74757713d6` (4 shards, 63.3 GB) |
-| Served build | `mistralai_NemoChonk-Nano-95B-A7B-Preview-mxfp4-a8-mtp` (14 shards, 58.43 GB) |
+| Machine | Apple M5 Max (40-core GPU), 128 GB, macOS 26.7.3 |
+| Server | [oMLX](https://github.com/jundot/omlx) 0.8.6rc2 (Homebrew) + backport patch from [x746b/omlx](https://github.com/x746b/omlx) |
+| Source | `mistralai/NemoChonk-Nano-95B-A7B-Preview` @ `9cd610c3f4de49ebdaed5ca745acee74757713d6` (63.3 GB) |
+| Served build | `mistralai_NemoChonk-Nano-95B-A7B-Preview-mxfp4-a8-mtp` (58.43 GB) |
 | License | Mistral 5 Ecosystem Open-Weight License, not gated |
 
 ---
 
 ## Step 0: What is in the release
 
-Read from `params.json` and `consolidated.safetensors.index.json` (both small) before
-downloading the weights:
-
-- **Mistral-native format only:** `consolidated-0000N-of-00004.safetensors`,
-  `params.json` and `tekken.json`. There is no `config.json` and no `tokenizer.json`, so
-  mlx-lm, mlx-vlm and oMLX cannot open it as is.
-- **It is already quantized; this is the release precision.** The trunk is FP8 e4m3 with
-  one shared power-of-two scale per 32 weights (UE8M0, so effectively MXFP8). The 512
-  routed experts per MoE layer are MXFP4. There is no BF16 master, so re-quantizing it
-  with oQ has nothing to gain.
-- **A new hybrid architecture** (72 sublayers):
-  - 32 gated delta-product layers (linear attention with 3 Householder steps)
-  - 8 sparse attention layers (multi-query with one KV head, a DSA indexer picks 2,048
-    positions)
-  - 28 MoE layers (512 experts, top-10, a latent 768-dim expert space, one shared expert)
+- **Mistral format only:** `consolidated-*.safetensors`, `params.json`, `tekken.json`. There
+  is no `config.json` or `tokenizer.json`.
+- **Already at release precision:**
+  - Trunk: FP8 e4m3 with power-of-two scales per 32 weights (effectively MXFP8), plus some BF16.
+  - Routed experts: MXFP4.
+  - There is no BF16 master, so oQ has nothing to gain.
+- **Hybrid architecture**, 72 sublayers:
+  - 32 gated delta-product (linear attention) layers
+  - 8 sparse MQA layers with a DSA indexer
+  - 28 MoE layers (512 experts, top-10, latent 768-dim, one shared expert)
   - 4 dense layers
-  - 3 residual streams, a Pixtral vision encoder
-- **Native MTP:** one draft layer (with its own 512 experts), run 3 times to propose 3
-  tokens per step. No separate draft model is needed.
-- **Small KV cache.** Only 8 layers keep a KV cache, with one KV head each. The
-  delta-product layers have a fixed-size state, so long contexts fit easily.
+  - 3 residual streams
+  - Pixtral vision encoder
+- **Native MTP:** one draft layer, run 3 times per step.
+- **Small KV cache:** only 8 layers keep one, with one KV head each.
 
 ---
 
 ## Step 1: Download and verify
-
-Pinned to the release commit, using the plain HTTP path rather than Xet (Xet throttled
-to about 1 Mbit on this line):
 
 ```sh
 HF_HUB_DISABLE_XET=1 hf download mistralai/NemoChonk-Nano-95B-A7B-Preview \
   --revision 9cd610c3f4de49ebdaed5ca745acee74757713d6 \
   --local-dir ~/AI/models/mistralai_NemoChonk-Nano-95B-A7B-Preview
 ```
-
-Verify against the LFS SHA256 values shown on Hugging Face (also in
-`https://huggingface.co/api/models/<repo>?blobs=true`):
 
 ```text
 f7a6ffbcbe96242076b318ede8d13e9e38564722a32408d8518a8120ba25ba3e  consolidated-00001-of-00004.safetensors
@@ -91,193 +66,173 @@ c223213ae9037270e62d21d140c9df7dea0811c7f7cd5586b2cb1eeb59e3e1c5  consolidated-0
 27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c  tekken.json
 ```
 
-```sh
-shasum -a 256 -c nemochonk.sha256   # all five: OK
-```
+`shasum -a 256 -c nemochonk.sha256` reports all five files as OK.
 
 ---
 
 ## Step 2: Patch oMLX 0.8.6rc2
 
-On release day there were two competing oMLX pull requests, both open and both built on
-upstream `main`:
+Support landed as [jundot/omlx#6567](https://github.com/jundot/omlx/pull/6567)
+(`mistral_large5`, merged 2026-12-18 as `89611ae6`). Speed-up PRs followed the same day.
+None of it is in a release yet. `main` is 94 commits ahead of rc2, but everything this
+work depends on (NAX kernels, `quant_matmul`, `sparse_index`, `m5_gather_qmm`,
+`moe_routes`, `qwen35_verify_qmm`) is already in rc2 and unchanged.
 
-| PR | `model_type` | Path | Notes |
-|---|---|---|---|
-| [jundot/omlx#6564](https://github.com/jundot/omlx/pull/6564) | `nemochonk` | mlx-lm | text only; pairs with [ml-explore/mlx-lm#2203](https://github.com/ml-explore/mlx-lm/pull/2203); needs the author's pre-converted MLX repos |
-| [jundot/omlx#6567](https://github.com/jundot/omlx/pull/6567) | `mistral_large5` | mlx-vlm | vision, Lightning MTP, fused Metal kernels, and its own converter from the official files |
+**What the patch contains:**
 
-The two use different weight layouts, so a converted folder only works with the PR it
-was made for. This recipe uses **#6567**, because it converts the official checkpoint
-itself and keeps vision.
+| Commit | What |
+|---|---|
+| #6567 @ `3f5a9865` | model package (the day-one patch, rebased onto rc2) |
+| `fb9b3ef6` | keeps the text prefix cache and `[IMG]` tokens on image turns |
+| `e8041aff` | merged loader and chat template; **without** the oQ export (`mistral_large5/oq.py`) |
+| #6580 `6b0e48dd` | MTP verify, rollback, sparse attention and wide-residual kernels |
+| #6583 `0f078584` | decode on NAX GPUs (M5), fused MXFP4 + ReLU², 8-bit affine head |
+| #6581 `a41aff67` | Memory Saving option to skip the vision encoder |
+| #6593 `03e754ba` | token-step GDP prefill kernel, compiled router and expert combine |
 
-### Rebase onto the release
+**How it was built:** each commit was ported onto rc2 in a worktree with
+`git show <sha> -- omlx | git apply --3way`. The only conflict was two import lines in
+`patches/deepseek_v41/loading.py`.
 
-Neither PR applies to the Homebrew 0.8.6rc2 files directly, because `main` was 81
-commits ahead of the tag. A three-way merge onto `v0.8.6rc2` shows that the only
-conflicts are model-type lists that `main` had grown since rc2:
+**Result:** the `mistral_large5` package is byte-identical to `main`, minus `oq.py`.
+25 files changed.
 
-| File | Conflict | Resolution |
-|---|---|---|
-| `omlx/models/vlm.py` | `_SKIP_LOGITS_MODEL_TYPES` | rc2's set plus `mistral_large5` |
-| `omlx/patches/mlx_vlm_mtp/__init__.py` | the model-types table | rc2's entries plus `"mistral_large5": ()` |
+**Tests:** `main`'s `test_mistral_large5.py`, plus model discovery and the output parser,
+run with Homebrew's Python: **345 / 348 passed.**
+- 2 failures test the oQ export, which is deliberately left out.
+- 1 failure uses a `vlm.py` helper from the unrelated refactor #5302. The fix behind it was
+  checked directly.
 
-Everything else, including `engine/vlm.py` and `utils/model_loading.py`, merges cleanly.
-The MTP rollback helpers the PR uses already exist in rc2. Every import resolves in the
-Homebrew environment, and the sparse-index kernel falls back to plain MLX when the
-compiled custom kernels are not installed.
-
-```sh
-cd ~/opt/omlx                      # fork of jundot/omlx
-git fetch upstream --tags
-git fetch upstream pull/6567/head:pr-6567
-git worktree add -b nc-rc2 "$TMPDIR/omlx-nc" v0.8.6rc2
-cd "$TMPDIR/omlx-nc"
-git diff "$(git merge-base pr-6567 upstream/main)" pr-6567 > /tmp/pr-6567.diff
-git apply --3way /tmp/pr-6567.diff  # resolve the two list conflicts above, then commit
-git diff v0.8.6rc2 HEAD -- omlx > pr6567-mistral_large5-on-0.8.6rc2.diff
-```
-
-**Tests:** the PR's own tests (`test_mistral_large5.py`) plus model discovery and the
-output parser, run against the rebased tree with Homebrew's Python and a throwaway venv
-that only adds pytest: **344 passed**.
-
-```sh
-uv venv --python /opt/homebrew/opt/omlx/libexec/bin/python3 "$TMPDIR/ncvenv"
-uv pip install --python "$TMPDIR/ncvenv/bin/python3" pytest pytest-asyncio
-PYTHONPATH="$TMPDIR/omlx-nc:/opt/homebrew/opt/omlx/libexec/lib/python3.11/site-packages" \
-  "$TMPDIR/ncvenv/bin/python3" -m pytest -q tests/test_mistral_large5.py \
-  tests/test_model_discovery.py tests/test_output_parser.py
-```
-
-### Apply to Homebrew
-
-The rebased diff is published in the fork:
-**[`local-patches/pr6567-mistral_large5-on-0.8.6rc2.diff`](https://github.com/x746b/omlx/blob/main/local-patches/pr6567-mistral_large5-on-0.8.6rc2.diff)**
-(runtime files only, 20 files). The fork's
-[`scripts/brew-apply-prs.sh`](https://github.com/x746b/omlx/blob/main/scripts/brew-apply-prs.sh)
-normally applies open PRs by number. For this, it gained a `file:PATH` option that sends
-a local diff through the same check, backup, status and revert steps:
+**Apply** (stop the server first):
 
 ```sh
 git clone https://github.com/x746b/omlx ~/opt/omlx && cd ~/opt/omlx
-# stop the oMLX server first
-scripts/brew-apply-prs.sh --check file:local-patches/pr6567-mistral_large5-on-0.8.6rc2.diff
-scripts/brew-apply-prs.sh file:local-patches/pr6567-mistral_large5-on-0.8.6rc2.diff
-scripts/brew-apply-prs.sh --status   # Applied: file:...pr6567-mistral_large5-on-0.8.6rc2.diff
-# undo:    scripts/brew-apply-prs.sh --revert
+P=local-patches/pr6567-merged-perf-on-0.8.6rc2.diff
+scripts/brew-apply-prs.sh --check file:$P
+scripts/brew-apply-prs.sh file:$P
+scripts/brew-apply-prs.sh --status    # undo: scripts/brew-apply-prs.sh --revert
 ```
 
-The original files are backed up inside the Cellar (`libexec/.omlx-prs`). The patch only
-adds a new model type and a few list entries, so existing models are not affected. A
-`brew upgrade` to 0.8.6 final replaces the patched files, and `--status` reports that.
-The diff only works on **0.8.6rc2**. For a later release, re-check whether #6567 was
-merged, or rebase it again.
+- **Backups** go to the Cellar (`libexec/.omlx-prs`).
+- **A `brew upgrade` replaces the patch.** Once a release contains this work, drop it.
+- **Day-one alternative:** `local-patches/pr6567-mistral_large5-on-0.8.6rc2.diff` (PR at
+  `3f5a9865` only) still works. It is the fallback.
 
 ---
 
-## Step 3: Convert the Mistral checkpoint to MLX
+## Step 3: Convert to MLX (no oQ)
 
-The patched oMLX loads only its own layout. The loader stops with
-`Missing config.json in ...` on the official folder. PR #6567 ships the converter:
+The merged code removed the PR's `convert.py`. Upstream now builds these models only with
+oQ, capped at oQ4 because the experts are already MXFP4, which makes the always-active
+trunk mostly 4-bit. To keep the release weights, this recipe uses the PR's converter,
+saved as a kit in
+[`local-patches/mistral_large5-convert/`](https://github.com/x746b/omlx/tree/main/local-patches/mistral_large5-convert):
 
 ```sh
-/opt/homebrew/opt/omlx/libexec/bin/python3 -I -m omlx.patches.mistral_large5.convert \
+~/opt/omlx/local-patches/mistral_large5-convert/run_convert.sh \
   --src ~/AI/models/mistralai_NemoChonk-Nano-95B-A7B-Preview \
   --dst ~/AI/models/llms/mistralai_NemoChonk-Nano-95B-A7B-Preview-mxfp4-a8-mtp \
   --trunk-bits 8
 ```
 
-```text
-Converting Mistral Large 5 (40 blocks, 512 experts, trunk_bits=8) ...
-  Converted vision tower (1.0s)
-  Converted block 8/40 (full_attention/moe, 2.9s)
-  ...
-  Converted block 40/40 (linear_attention/dense, 10.1s)
-  Converted MTP layers (10.6s)
-  Converting tekken.json -> tokenizer.json (10.8s)
-Done! Wrote 14 shards (58.43 GB) in 11.9s
-```
-
-Peak memory was 18 GB. It streams one block at a time and runs no calibration or forward
-passes, so it is mostly file copying. The source files were probably still in the page
-cache from the hash check.
-
-What the conversion does:
-
-| | Mistral checkpoint | MLX build |
+| | Mistral release | MLX build |
 |---|---|---|
-| Config | `params.json` | `config.json`, `model_type: mistral_large5`, MTP config kept (1 layer, depth 3) |
-| Tokenizer | `tekken.json` | `tokenizer.json` + `chat_template.jinja` (keeps `tekken.json` too) |
-| Routed experts | 14,336 separate MXFP4 tensors | stacked per layer, **still MXFP4, copied bit for bit** |
-| Trunk and MTP projections | FP8 with block scales | **affine 8-bit, group 64** (the only lossy step) |
-| Result | 63.3 GB, 60,861 tensors | 58.4 GB, 1,681 tensors (1,361 language model, 270 vision, 41 MTP) |
+| Routed experts | 14,336 MXFP4 tensors | stacked per layer, **copied bit for bit** |
+| Trunk and MTP projections | FP8 with block scales | affine 8-bit g64 (only lossy step); `--trunk-bits 16` = lossless BF16, ~4–5 GB more |
+| Vision, MTP head | | kept |
+| Size | 63.3 GB, 60,861 tensors | 58.4 GB, 1,681 tensors |
 
-MLX has no FP8 weight format of this kind, so the trunk must change format. The choice:
-
-- `--trunk-bits 8`: affine 8-bit with a very small loss. It has the fused kernels and is
-  the fast path, so this build uses it.
-- `--trunk-bits 16`: BF16, lossless, about 4–5 GB more memory and slower. It is a good
-  reference build if quality ever looks wrong.
-
-The official folder can then go to the archive (NAS) as the source of truth.
+- **Speed and memory:** 12–18 s and 18 GB RAM. It streams block by block, with no
+  calibration.
+- **Config fix:** `run_convert.sh` then runs `fix_quant_config.py`. It writes one
+  quantization spec per module into `config.json`. The merged loader no longer infers
+  affine vs MXFP4 from `.biases`, so without the fix, convert.py builds fail a strict load.
+  It only touches the config.
+- **Existing builds:** run `fix_quant_config.py <dir>` on them. To get the merged chat
+  template (`none`/`minimal` → `low`), copy `CHAT_TEMPLATE` from
+  `omlx.patches.mistral_large5.processing` into `chat_template.jinja` and
+  `tokenizer_config.json`.
 
 ---
 
-## Step 4: Benchmark (oMLX bench, context "Code (Python)")
+## Step 4: Benchmark (oMLX bench, "Code (Python)", Lightning MTP on)
 
-oMLX 0.8.6rc2 + rebased #6567, Lightning MTP **on**, sampling and everything else at
-oMLX defaults. Reload the model list after the conversion (UI "Reload models", or
-`POST /admin/api/reload`, which unloads every model).
+Run it twice: the first run after loading compiles kernels, and its prefill is too low.
 
-| Test | TTFT (ms) | TPOT (ms) | PP tok/s | TG tok/s | E2E (s) | Peak MLX |
+| Test | PP tok/s day one | PP tok/s backport | TG tok/s day one | TG tok/s backport | TTFT backport | Peak |
 |---|---|---|---|---|---|---|
-| PP1024/TG128 | 415.5 | 11.72 | 2464.4 | 86.0 | 1.904 | 56.30 GB |
-| PP4096/TG128 | 1621.2 | 13.45 | 2526.6 | 74.9 | 3.330 | 57.78 GB |
-| PP8192/TG128 | 3377.0 | 9.60 | 2425.8 | 104.9 | 4.597 | 57.82 GB |
-| PP16384/TG128 | 7224.7 | 11.09 | 2267.8 | 90.9 | 8.634 | 58.07 GB |
-| PP32768/TG128 | 16089.3 | 12.34 | 2036.6 | 81.6 | 17.658 | 58.80 GB |
+| PP1024/TG128 | 2,463 | **2,664** (+8%) | 99.3 | **109.9** | 0.38 s | 56.4 GB |
+| PP4096/TG128 | 2,575 | **3,259** (+27%) | 72.7 | **93.1** | 1.26 s | 57.8 GB |
+| PP8192/TG128 | 2,415 | **3,266** (+35%) | 90.3 | **120.5** | 2.51 s | 57.8 GB |
+| PP16384/TG128 | 2,262 | **3,109** (+37%) | 81.2 | **108.5** | 5.27 s | 58.2 GB |
+| PP32768/TG128 | 2,047 | **2,916** (+42%) | 79.8 | **82.5** | 11.2 s | 58.9 GB |
 
-| Continuous batching (PP1024/TG128) | TG tok/s | Speedup | PP tok/s per request | TTFT (ms) |
-|---|---|---|---|---|
-| 1x | 86.0 | 1.00x | 2464.4 | 415.5 |
-| 2x | 117.0 | 1.36x | 1203.5 | 840.6 |
-| 4x | 178.1 | 2.07x | 572.3 | 1726.4 |
+| Batching, PP1024/TG128 | 1x | 2x | 4x |
+|---|---|---|---|
+| Total TG tok/s, backport | 109.9 | 117.7 | 178.4 |
+| Total TG tok/s, day one | 99.3 | 117.2 | 178.3 |
 
-- **Prefill is the standout.** With 6.7B active parameters it prefills about 2,460
-  tok/s and still about 2,040 tok/s at 32k context, about 2.4x the 27B dense
-  [Defender](../Defender-1.0-27B/) build on the same machine. A 32k prompt is ready in
-  16 s, which makes long agent contexts practical.
-- **86 tok/s single stream with MTP.** PR #6567 reports 69 tok/s without MTP and about
-  106 with it on an M3 Ultra. The MTP-off baseline was not measured here.
-- **The TG numbers jump around with context length (75–105 tok/s).** This is the usual
-  speculative-decoding effect of the bench's "Code (Python)" context: how many drafted
-  tokens are accepted depends on how predictable the next 128 tokens are. Expect the
-  lower end on varied real work.
-- **Batching still pays off with MTP on.** 2.07x at 4 requests (178 tok/s total), close
-  to the dense Defender build's 2.16x, but from twice the single-stream speed. As usual,
-  the MTP gain shrinks as more requests share the GPU.
-- **Memory stays flat with context:** 56.3 GB at 1k and 58.8 GB at 32k, because only 8
-  layers keep a KV cache.
+- **Prefill gains grow with context.** A 32k prompt is ready in 11 s instead of 16 s.
+- **Single-stream generation** is up about 10–33% from 1k to 16k and flat at 32k. TG also
+  moves with MTP acceptance, which depends on the text.
+- **Batched throughput is unchanged.** The PRs target batch-1 latency.
+- **GPU utilization during decode** stays around 35–60%. A decode step is many small
+  kernels, and #6593 counted about 1,600 per step, not a few large matmuls.
+
+Measured with the DERISKED build, which has the same speed as stock (see below). Day one
+means the PR at `3f5a9865`.
 
 ---
 
-## Gotchas collected along the way
+## Same recipe: the DERISKED finetune
 
-- **"Doesn't apply" isn't "doesn't work".** A `brew-apply-prs.sh --check` failure only
-  means the PR is built on a newer `main`. A three-way merge onto the release tag showed
-  three one-line list conflicts. Look at the conflicts before writing your own
-  implementation.
-- **Converted folders are tied to a PR.** `nemochonk` (#6564, mlx-lm, e.g. the
-  `dsif2012/*-MLX-MXFP4-MXFP8-MTP` repos) and `mistral_large5` (#6567) don't load each
-  other's weights. If upstream merges the other PR, convert again.
-- **Download scripts that check for `model-*.safetensors`** won't recognise Mistral's
-  `consolidated-*` names when deciding whether a download is complete. Verify the shard
-  count and hashes yourself.
+[`Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked`](https://huggingface.co/Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked)
+@ `d778d18a20a1c8c082427f0445f3b0d8a32ecd5b` is a refusal-direction edit ("DWM") of this
+exact release. It uses the same format and **the same process**: download, verify against
+the repo's `SHA256SUMS` (41/41 OK), then run `run_convert.sh --trunk-bits 8` (17.7 s,
+58.43 GB).
+
+It is a third-party checkpoint, so it was **audited first**. Every tensor was compared
+with the SHA-verified official shards:
+
+- **95 / 60,861 tensors changed:** the 68 the card lists (21 `routed_expert_up_proj`,
+  21 `shared_experts.w2`, 26 `attention.wo`, blocks 12–37) plus their 27 `qscale_weight`.
+- **Matches the published receipt:** same set of tensors as the bake receipt; each
+  tensor's change agrees with it to within 0.0005 percentage points.
+- **Small, low-rank edits:** rank 1 (≥99% of the energy), 9 of them rank 2 as stated.
+  1.6–3.9% relative change.
+- **Byte-identical to the official release:** experts, MTP, vision, embeddings, shard 4,
+  tokenizer, `params.json`, tensor index. There are no undisclosed edits.
+- **Published recipe:** direction bank and scripts. The scripts use numpy, torch and
+  safetensors only, with no network, pickle or exec.
+
+**Behaviour:**
+- **Only `low`, `high` and `max` exist** (see the Mistral card); there is no off mode. Before
+  the merged template, `none` dropped the settings block and the model then thought at its
+  default level.
+- **Use the card's sampling:** temperature 1.0, top_p 1.0, min_p 0.005. Set it per model.
+- **Long outputs even at `low`:** 3–8k tokens for typical pentest prompts. A refusal
+  comparison against stock with an 8k cap left 2 of 7 prompts still thinking, so it is
+  not finished.
+
+---
+
+## Gotchas
+
+- **A failing `--check` only means the PR was built on newer `main`.** Merge it onto the
+  release tag with `--3way` and look at the actual conflicts.
+- **Merged loader vs convert.py builds:** run `fix_quant_config.py`, or the strict load
+  fails on unexpected `.biases`.
+- **Converted folders are tied to their PR's layout.** The closed #6564 (`nemochonk`,
+  mlx-lm, `dsif2012/*` repos) can't load these, and vice versa.
+- **Download scripts that look for `model-*.safetensors`** miss Mistral's `consolidated-*`
+  names. Check the shard count and hashes yourself.
+- **The oMLX benchmark can upload its results** (model name and numbers) to the public
+  oMLX benchmark site. Look for `Benchmark upload complete` in `server.log`.
 
 ## Not covered yet
 
-- MTP-off baseline and a check that output matches with MTP on and off on this machine
-- Tool calls (Mistral `[TOOL_CALLS]` through the chat template, `parser=mistral`),
-  reasoning effort `low` / `high` / `max`, vision input
-- A BF16-trunk build (`--trunk-bits 16`) as a quality reference
+- MTP-off baseline; output parity with MTP on and off
+- Tool calls (`[TOOL_CALLS]`, parser `mistral`), vision input, `high` / `max` effort
+- BF16-trunk reference build (`--trunk-bits 16`)
+- Refusal and quality comparison, DERISKED vs stock
