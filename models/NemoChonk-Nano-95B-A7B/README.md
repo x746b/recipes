@@ -271,10 +271,6 @@ oMLX defaults. Reload the model list after the conversion (UI "Reload models", o
 - **Converted folders are tied to a PR.** `nemochonk` (#6564, mlx-lm, e.g. the
   `dsif2012/*-MLX-MXFP4-MXFP8-MTP` repos) and `mistral_large5` (#6567) don't load each
   other's weights. If upstream merges the other PR, convert again.
-- **The download looked too big (80 GB for a 63 GB repo).** An earlier interrupted `hf
-  download` left three ~8 GB `.incomplete` files in `.cache/huggingface/download/`. The
-  next run started fresh partial files instead of resuming those. The leftovers were
-  removed after the download finished, and the hashes were fine.
 - **Download scripts that check for `model-*.safetensors`** won't recognise Mistral's
   `consolidated-*` names when deciding whether a download is complete. Verify the shard
   count and hashes yourself.
