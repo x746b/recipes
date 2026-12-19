@@ -1,5 +1,41 @@
 # Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) on Apple Silicon with oMLX
 
+> **Update 2026-12-19: oMLX 0.8.7 makes the patch unnecessary.**
+>
+> [oMLX 0.8.7](https://github.com/jundot/omlx/releases/tag/v0.8.7) is 0.8.6 final plus two
+> NemoChonk hotfixes. It ships everything that Step 2 backports: #6567, the `[IMG]` /
+> prefix-cache fix and the speed PRs #6580, #6583, #6593 and #6581. Its `mistral_large5`
+> package is byte-identical to the backport except for one hotfix line in `gdp.py`.
+>
+> - **Skip Step 2.** Run `brew update && brew upgrade omlx`. The upgrade replaces the patched
+>   files, so there is nothing to revert. Don't re-apply the rc2 diff on 0.8.7 or later. A
+>   `brew-apply-prs.sh --status` warning that suggests a rerun is stale and can be ignored.
+> - **Step 3 still applies.** Upstream still builds these models only with oQ (oQ3–oQ4). For
+>   an 8-bit trunk, use the convert.py kit with `fix_quant_config.py`. Builds made with this
+>   recipe load on 0.8.7 unchanged, with no re-conversion.
+> - **New in 0.8.7:**
+>   - **Reasoning levels** (#6607): the server maps `reasoning_effort` to the trained levels.
+>     `off`, `none` and `minimal` become `low`, `medium` becomes `high`, and `xhigh` becomes
+>     `max`. The admin API reports `low` / `high` / `max`. Clients that send `none` no longer
+>     get default-length thinking.
+>   - **Long-prompt memory fix** (#6605): with the SSD cache tier off, each 2k-token prefill
+>     snapshot held ~2.2 GB until long prompts aborted. Not triggered with the SSD cache on.
+> - **Speed is unchanged.** DERISKED build, oMLX bench "Code (Python)", MTP on, M5 Max:
+>
+>   | Test | PP tok/s 0.8.7 | PP tok/s backport | TG tok/s 0.8.7 | Peak |
+>   |---|---|---|---|---|
+>   | PP1024/TG128 | 2,742 | 2,664 | 88.1 | 56.4 GB |
+>   | PP4096/TG128 | 3,145 | 3,259 | 83.3 | 57.8 GB |
+>   | PP8192/TG128 | 3,154 | 3,266 | 187.7 | 57.8 GB |
+>   | PP16384/TG128 | 2,995 | 3,109 | 114.2 | 58.0 GB |
+>   | PP32768/TG128 | 2,818 | 2,916 | 84.7 | 58.7 GB |
+>
+>   Prefill is within ±4% of the backport. Batching at 1x / 2x / 4x gives 88 / 116 / 176 tok/s
+>   (backport 110 / 118 / 178). Single-stream TG varies with MTP acceptance: 188 tok/s at 8k
+>   is one lucky run, not a speed-up.
+>
+> The rest of this recipe documents the original 0.8.6rc2 route and is kept for reference.
+
 `mistralai/NemoChonk-Nano-95B-A7B-Preview` was released on 2026-12-17: 95.2B total /
 6.7B active parameters, text and image input, 1M-token context and a built-in depth-3 MTP
 head. Mistral ships it only in its own format, and no oMLX release could load it.
