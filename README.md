@@ -29,10 +29,19 @@ most what you are actually running.
 | [Defender-1.0-27B](models/Defender-1.0-27B/) | `blackboxai-org/defender-1.0-27b` (Qwen3.8-27B finetune, FP32) | static weight scan, diff against stock, tokenizer fix, oQ8e build with a grafted MTP head, M5 Max bench, behavioural honeypot |
 | [NemoChonk-Nano-95B-A7B](models/NemoChonk-Nano-95B-A7B/) | `mistralai/NemoChonk-Nano-95B-A7B-Preview` (Mistral 5 Nano, official, FP8 + MXFP4) | 0.8.6rc2 + backport of merged #6567 and speed PRs, MXFP4-preserving MLX conversion, MTP bench: 110 tok/s, 2.7-3.3k tok/s prefill on M5 Max; DERISKED finetune audited |
 
+## Field notes
+
+Shorter write-ups: engines, tools and claims tested on the same hardware.
+
+| Note | Topic | Highlights |
+|---|---|---|
+| [oxil vs oMLX on M5 Max](notes/oxil-vs-omlx-m5-max/) | [oxil](https://github.com/zach0028/oxil) v0.1.10 (Rust + Direct Metal 4) vs oMLX 0.8.7 | same models, oMLX's own benchmark extracted as an HTTP harness: oMLX 4.4× faster prefill on Mistral 5 Nano, 1.5× on Qwen4; which checkpoints load; HYPIC cache gotcha |
+
 ## Layout
 
 - [`models/`](models/): one folder per audited model, with its recipe (`README.md`),
   results and audit-specific config.
+- [`notes/`](notes/): field notes on engines and tools, with their harness and results.
 - [`scripts/`](scripts/): the generic audit tools (weight scans, stock diff, tokenizer
   compare, behavioural honeypot). Their [README](scripts/README.md) covers usage and the
   **[validation criteria](scripts/README.md#validation-criteria)** used to judge
