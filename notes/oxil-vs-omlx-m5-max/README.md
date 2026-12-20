@@ -157,6 +157,21 @@ oMLX reported 57.8–60.3 GiB.
 For scale: oxil's own M1 Max numbers for this model are 223 tok/s prefill at 16K and 61 tok/s
 decode. The M5 Max triples the prefill and adds 20–35% decode (vs their thinking-off figure), and oMLX is still 4.4× ahead.
 
+### MTP acceptance
+
+MTP was on in every run, with no DFlash anywhere. oMLX's per-model settings had `mtp_enabled: true`
+and `dflash_enabled: false`; oxil enables MTP unless `--no-mtp` is passed, and its `/health`
+reported `mtp_loaded: true`. The drafts were accepted at different rates:
+
+| Model | oMLX (server log, all bench requests) | oxil (`x_oxil.mtp_acceptance_rate`) |
+|---|---:|---:|
+| Mistral 5 Nano (depth 3) | 63% (930/1,473, 15 requests) | ~40% (one 128-token request, different prompt) |
+| Qwen4 Dark-Frost | 71% (2,107/2,950, 30 requests) | not recorded |
+
+Lower acceptance would account for part of oxil's 14–27% decode deficit on Mistral. The oxil figure
+is a single request, so treat it as a hint: `run_bench.py` doesn't yet record oxil's per-request
+MTP telemetry.
+
 ## Gotchas
 
 - **The UUID prefix doesn't defeat oxil's cache.** oMLX's harness starts every prompt with a random
