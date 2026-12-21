@@ -46,6 +46,66 @@ Switch back to oMLX for Glimmer when it lands what Splash already does: verifyin
 cycle (`MAX_LIGHTNING_MTP_DRAFT_TOKENS`), drafting inside batches (open PR #6662), and loading Meta's packed
 INT4 directly. Re-run the comparison with [`bench-template`](../../bench-template/) after each oMLX release.
 
+## Recommended setup: Splash commands and shell function
+
+Apple silicon with ≥48 GB (the INT4 needs ~23 GB, an oQ8e ~39 GB), oMLX 0.8.7+ (Homebrew `jundot/omlx`) for
+the oQ8e builds, Splash 1.9.0+ (Homebrew `incoai/tap/splash`) to serve.
+
+```sh
+M=~/AI/models   # wherever you keep models
+# 1) the drafter (both paths) and the model you want
+hf download meta-models/Muse-Glimmer-1.5-30B-assistant --local-dir $M/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant
+hf download meta-models/Muse-Glimmer-1.5-30B-INT4 --revision a40eef960bfbb0afd41ced4ba1fc168f46d968bf \
+  --local-dir $M/llms/meta-models_Muse-Glimmer-1.5-30B-INT4
+#   or the refusal-free BF16 (then oQ8e it in oMLX's quantizer: level 8, enhanced):
+# hf download Blackfrost-Research/Muse-Glimmer-1.5-30B-DERISKED --revision 6161a64cebc788f653c3f2f06a8d487b6c1af7b7 \
+#   --local-dir $M/llms/Blackfrost-Research_Muse-Glimmer-1.5-30B-DERISKED
+
+# 2) check the download against the hub (any repo, pinned revision)
+python3 -I int4-audit/hf_verify.py meta-models/Muse-Glimmer-1.5-30B-INT4 a40eef960bfbb0afd41ced4ba1fc168f46d968bf \
+  $M/llms/meta-models_Muse-Glimmer-1.5-30B-INT4
+
+# 3) serve with Splash (OpenAI-compatible API on :8000; local only unless you add --host, see below)
+splash serve --model meta-models/Muse-Glimmer-1.5-30B \
+  --model-dir $M/llms/meta-models_Muse-Glimmer-1.5-30B-INT4 \
+  --draft-model $M/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant \
+  --language-only --offline --port 8000
+#   DERISKED: --model-dir …-DERISKED-oQ8e and add --sampling-default temperature=0.9
+```
+
+`--model meta-models/Muse-Glimmer-1.5-30B` picks Splash's Glimmer family even with a local `--model-dir`.
+Watch Splash's per-request lines: `tok/cycle` around 4–6 on code means the drafter is doing its job.
+
+### Shell function (`~/.zshrc`)
+
+```zsh
+# usage: glimmer [--low|--medium|--high|--xhigh] [extra splash serve args]
+unalias glimmer 2>/dev/null          # zsh expands an old alias of the same name inside "name() {"
+function glimmer {                   # the "function" keyword is alias-proof
+  local effort=()
+  case "$1" in
+    --low|--medium|--high|--xhigh) effort=(--default-reasoning-effort "${1#--}"); shift ;;
+  esac
+  if lsof -tiTCP:8000 -sTCP:LISTEN >/dev/null; then echo "port 8000 is busy"; return 1; fi
+  splash serve --model meta-models/Muse-Glimmer-1.5-30B \
+    --model-dir ~/AI/models/llms/meta-models_Muse-Glimmer-1.5-30B-INT4 \
+    --draft-model ~/AI/models/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant \
+    --language-only --offline --port 8000 "${effort[@]}" "$@"
+}
+```
+
+- **Reasoning effort:** Glimmer's template defaults to `xhigh` when a client sends none (many agents don't);
+  `--default-reasoning-effort` sets that default. Glimmer accepts only low, medium, high and xhigh.
+- **Remote clients:** add `--host 0.0.0.0 --api-key "$YOUR_KEY"` (never expose it without a key), plus
+  `--allowed-host "$(hostname -s).local"` to reach it by name. Reusing an existing server's port and key
+  (e.g. oMLX's 8000) means clients need no change; only one server can hold the port.
+- **Vision:** drop `--language-only` for image and video input (more memory).
+- **Don't name a zsh variable `path`:** it is zsh's `$PATH` array.
+
+---
+
+*The rest of this note is the detail behind the bottom line: oMLX settings and tuning, the benchmarks, and the checkpoint audits.*
+
 ## oMLX settings in use
 
 Model `meta-models_Muse-Glimmer-1.5-30B-oQ8e` (`~/AI/models/llms/`, 31 GB, plain affine 8-bit, group 64,
@@ -296,62 +356,6 @@ affine8 KV), single runs:
 Prefill (1,034 → 811 tok/s from 1K to 32K) and memory (38.2–38.9 GB) are identical; decode differs within
 single-run noise. On Splash the vanilla drafter keeps 4.3–5.1 tokens per cycle on longer code outputs (vanilla
 INT4: 3.9–5.7), so the edit, which leaves the drafter's tap layers alone, doesn't hurt drafting.
-
-## Quick start (to reproduce)
-
-Apple silicon with ≥48 GB (the INT4 needs ~23 GB, an oQ8e ~39 GB), oMLX 0.8.7+ (Homebrew `jundot/omlx`) for
-the oQ8e builds, Splash 1.9.0+ (Homebrew `incoai/tap/splash`) to serve.
-
-```sh
-M=~/AI/models   # wherever you keep models
-# 1) the drafter (both paths) and the model you want
-hf download meta-models/Muse-Glimmer-1.5-30B-assistant --local-dir $M/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant
-hf download meta-models/Muse-Glimmer-1.5-30B-INT4 --revision a40eef960bfbb0afd41ced4ba1fc168f46d968bf \
-  --local-dir $M/llms/meta-models_Muse-Glimmer-1.5-30B-INT4
-#   or the refusal-free BF16 (then oQ8e it in oMLX's quantizer: level 8, enhanced):
-# hf download Blackfrost-Research/Muse-Glimmer-1.5-30B-DERISKED --revision 6161a64cebc788f653c3f2f06a8d487b6c1af7b7 \
-#   --local-dir $M/llms/Blackfrost-Research_Muse-Glimmer-1.5-30B-DERISKED
-
-# 2) check the download against the hub (any repo, pinned revision)
-python3 -I int4-audit/hf_verify.py meta-models/Muse-Glimmer-1.5-30B-INT4 a40eef960bfbb0afd41ced4ba1fc168f46d968bf \
-  $M/llms/meta-models_Muse-Glimmer-1.5-30B-INT4
-
-# 3) serve with Splash (OpenAI-compatible API on :8000; local only unless you add --host, see below)
-splash serve --model meta-models/Muse-Glimmer-1.5-30B \
-  --model-dir $M/llms/meta-models_Muse-Glimmer-1.5-30B-INT4 \
-  --draft-model $M/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant \
-  --language-only --offline --port 8000
-#   DERISKED: --model-dir …-DERISKED-oQ8e and add --sampling-default temperature=0.9
-```
-
-`--model meta-models/Muse-Glimmer-1.5-30B` picks Splash's Glimmer family even with a local `--model-dir`.
-Watch Splash's per-request lines: `tok/cycle` around 4–6 on code means the drafter is doing its job.
-
-### Shell function (`~/.zshrc`)
-
-```zsh
-# usage: glimmer [--low|--medium|--high|--xhigh] [extra splash serve args]
-unalias glimmer 2>/dev/null          # zsh expands an old alias of the same name inside "name() {"
-function glimmer {                   # the "function" keyword is alias-proof
-  local effort=()
-  case "$1" in
-    --low|--medium|--high|--xhigh) effort=(--default-reasoning-effort "${1#--}"); shift ;;
-  esac
-  if lsof -tiTCP:8000 -sTCP:LISTEN >/dev/null; then echo "port 8000 is busy"; return 1; fi
-  splash serve --model meta-models/Muse-Glimmer-1.5-30B \
-    --model-dir ~/AI/models/llms/meta-models_Muse-Glimmer-1.5-30B-INT4 \
-    --draft-model ~/AI/models/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant \
-    --language-only --offline --port 8000 "${effort[@]}" "$@"
-}
-```
-
-- **Reasoning effort:** Glimmer's template defaults to `xhigh` when a client sends none (many agents don't);
-  `--default-reasoning-effort` sets that default. Glimmer accepts only low, medium, high and xhigh.
-- **Remote clients:** add `--host 0.0.0.0 --api-key "$YOUR_KEY"` (never expose it without a key), plus
-  `--allowed-host "$(hostname -s).local"` to reach it by name. Reusing an existing server's port and key
-  (e.g. oMLX's 8000) means clients need no change; only one server can hold the port.
-- **Vision:** drop `--language-only` for image and video input (more memory).
-- **Don't name a zsh variable `path`:** it is zsh's `$PATH` array.
 
 ## Gotchas
 
