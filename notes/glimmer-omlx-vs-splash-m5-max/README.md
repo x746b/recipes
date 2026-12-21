@@ -229,6 +229,34 @@ uploader's converter:
 
 Verdict: faithful, safe to use; "lossless" is slightly overstated. Reports: [`int4-audit/`](int4-audit/).
 
+## Blackfrost-Research DERISKED: preparation
+
+[`Blackfrost-Research/Muse-Glimmer-1.5-30B-DERISKED@6161a64`](https://huggingface.co/Blackfrost-Research/Muse-Glimmer-1.5-30B-DERISKED)
+is a refusal-removal edit of the stock BF16 (`@4bc2b40`) with Blackfrost's curvature-weighted DWM, published with
+its full recipe (`DWM_RECIPE/`: direction bank, run config, evidence). Because the method and recipe are public,
+it got a light check, not the full x-ray: is the release exactly the edit the card describes?
+
+| Check | Result |
+|---|---|
+| download integrity (SHA-256 vs hub, every file) | all match ([`derisked-hash.log`](derisked-audit/derisked-hash.log)) |
+| tensors vs stock BF16, raw byte compare ([`quick_diff.py`](derisked-audit/quick_diff.py)) | **exactly 70 changed**: 35 `mlp.down_proj` + 35 `self_attn.o_proj`, layers 13–47, as the card states ([`derisked-quickdiff.log`](derisked-audit/derisked-quickdiff.log)) |
+| everything else | the other 1,366 tensors byte-identical: vision tower, norms, embeddings, `lm_head`, layers 0–12 and 48–51 (incl. the DFlash2 drafter's tap layer 49) |
+| tokenizer, chat template, `config.json`, processor config | identical to stock |
+| `generation_config.json` | temperature **0.9** instead of 1.0: Blackfrost's calibrated operating temperature (their LT-01) |
+
+Because the drafter's tap layers are untouched, the vanilla BF16 `-assistant` is used as the drafter.
+Preparation: oQ8e in oMLX from the BF16, then standalone Splash (oMLX 0.8.7 drafts ~2× less per cycle, see above):
+
+```sh
+splash serve --model meta-models/Muse-Glimmer-1.5-30B \
+  --model-dir ~/AI/models/llms/Blackfrost-Research_Muse-Glimmer-1.5-30B-DERISKED-oQ8e \
+  --draft-model ~/AI/models/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant \
+  --language-only --offline --sampling-default temperature=0.9
+```
+
+Splash takes its sampling defaults from its built-in Glimmer profile (temperature 1.0), not from the model's
+`generation_config.json`; `--sampling-default temperature=0.9` applies Blackfrost's value.
+
 ## Gotchas
 
 - **The drafter is DFlash2, not MTP.** The checkpoint has no MTP head. The `-assistant` repo is a

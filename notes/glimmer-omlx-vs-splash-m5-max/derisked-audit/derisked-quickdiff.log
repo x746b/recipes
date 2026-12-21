@@ -1,0 +1,7 @@
+tensors: stock 1436 candidate 1436
+missing in candidate: [] | extra: []
+dtype/shape changed: []
+changed tensors: 70
+   35 x model.language_model.layers.N.mlp.down_proj.weight
+   35 x model.language_model.layers.N.self_attn.o_proj.weight
+layers touched: 13-47 (35 layers)
