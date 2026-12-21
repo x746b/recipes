@@ -13,6 +13,10 @@ MacBook Pro M5 Max 128 GB · oMLX 0.8.7 · Splash 1.9.0 · 2026-12-21
 > decode at 1K–32K, 2.1–2.7× stock oMLX on the oQ8e, in 21.5 GiB. Meta states a 2.0% average accuracy
 > loss for INT4 vs BF16.
 >
+> **Blackfrost DERISKED** (refusal-removal edit, audited: exactly the 70 published tensors differ) as oQ8e
+> runs like the vanilla oQ8e: same speed in oMLX, 70–83 tok/s on longer code outputs in Splash with the
+> vanilla drafter. **Bottom line:** for Glimmer, use Splash until oMLX ships the fixes listed below.
+>
 > **Correction (2026-12-21):** an earlier version of this note claimed the tuning lifted chat decode at 8K
 > from 27 to 36 tok/s (+32%). That came from a single run; three repeats gave 25.0–25.9 tok/s.
 
@@ -29,6 +33,18 @@ MacBook Pro M5 Max 128 GB · oMLX 0.8.7 · Splash 1.9.0 · 2026-12-21
 
 Cards are rendered by [`cards/make_cards.py`](cards/make_cards.py) (Pillow only). Memory on the combined
 card: oMLX = peak MLX memory from its GUI benchmark, Splash = `splash_memory_peak_bytes` from `/metrics`.
+
+## Bottom line (2026-12-21)
+
+| Use | Engine + checkpoint | Speed (real use, code) | Memory |
+|---|---|---:|---:|
+| daily driver, fastest | **Splash 1.9.0 + Meta's official INT4** (QAD, −2.0% avg accuracy vs BF16 per Meta) | 95–141 tok/s | ~23 GB |
+| 8-bit precision / refusal-free | **Splash 1.9.0 + DERISKED oQ8e** | 70–83 tok/s (longer outputs) | ~39 GB |
+| oMLX 0.8.7 (if you must) | oQ8e + DFlash2 drafter, tuned settings below | 39–65 tok/s (tool calls) | ~38 GB |
+
+Switch back to oMLX for Glimmer when it lands what Splash already does: verifying more than 8 drafts + 1 per
+cycle (`MAX_LIGHTNING_MTP_DRAFT_TOKENS`), drafting inside batches (open PR #6662), and loading Meta's packed
+INT4 directly. Re-run the comparison with [`bench-template`](../../bench-template/) after each oMLX release.
 
 ## oMLX settings in use
 
@@ -200,12 +216,24 @@ Batch           TG TPS   Speedup        PP TPS    PP TPS/req    TTFT(ms)      E2
 Before tuning (DFlash only, adaptive verification, BF16 KV), the same benchmark gave TG 38.5 / 35.1 / 56.5 /
 68.0 / 46.7 tok/s at 1K / 4K / 8K / 16K / 32K and 35.0 / 64.3 tok/s at 2× / 4× batch.
 
-### Real use (mycli, from `~/.omlx/logs/server.log`, tuned settings)
+### Real use (mycli agentic coding)
+
+oMLX 0.8.7, tuned settings, oQ8e (from `~/.omlx/logs/server.log`):
 
 | Output | Requests | TG |
 |---|---|---:|
 | tool calls (edits, file writes) | 114–6,304 tokens, prompts 3–10K | **39–65 tok/s** |
 | text replies (`finish_reason=stop`) | 15–173 tokens, prompts 2.7–10K | 25–34 tok/s |
+
+Splash 1.9.0, same drafter (from Splash's per-request log lines):
+
+| Checkpoint | Requests | TG | tokens/cycle | time to first token |
+|---|---|---:|---:|---|
+| official INT4 | 7, outputs 24–3,067 tokens, prompts 2.7–9.7K | **95–141 tok/s** | 3.9–5.7 | 2.1 s cold, **64–407 ms** when the prompt prefix is cached |
+| DERISKED oQ8e | 6, outputs 20–2,474 tokens, prompts 2.7–6.5K | **70–83 tok/s** on outputs ≥295 tokens, 47–62 on short ones (20–89) | 2.9–5.1 | 2.1 s cold, **97–424 ms** cached |
+
+Splash's prefix cache reuses almost the whole conversation between agent turns, which matters as much as
+decode speed for how fast an agent feels; the HTTP harness deliberately defeats it with a random prefix.
 
 The BF16 release with the same drafter: 32 tok/s on a short code prompt (oQ8e: 58), ~62 GB loaded.
 
@@ -256,6 +284,74 @@ splash serve --model meta-models/Muse-Glimmer-1.5-30B \
 
 Splash takes its sampling defaults from its built-in Glimmer profile (temperature 1.0), not from the model's
 `generation_config.json`; `--sampling-default temperature=0.9` applies Blackfrost's value.
+
+**Results.** oMLX GUI benchmark, same settings on both (DFlash with the vanilla BF16 drafter, full verify,
+affine8 KV), single runs:
+
+| TG tok/s | 1K | 4K | 8K | 16K | 32K | 2× batch | 4× batch |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| vanilla oQ8e | 43.7 | 38.9 | 78.1 | 86.2 | 45.3 | 34.7 | 62.9 |
+| DERISKED oQ8e | 46.9 | 48.9 | 66.7 | 85.9 | 40.6 | 34.8 | 63.3 |
+
+Prefill (1,034 → 811 tok/s from 1K to 32K) and memory (38.2–38.9 GB) are identical; decode differs within
+single-run noise. On Splash the vanilla drafter keeps 4.3–5.1 tokens per cycle on longer code outputs (vanilla
+INT4: 3.9–5.7), so the edit, which leaves the drafter's tap layers alone, doesn't hurt drafting.
+
+## Quick start (to reproduce)
+
+Apple silicon with ≥48 GB (the INT4 needs ~23 GB, an oQ8e ~39 GB), oMLX 0.8.7+ (Homebrew `jundot/omlx`) for
+the oQ8e builds, Splash 1.9.0+ (Homebrew `incoai/tap/splash`) to serve.
+
+```sh
+M=~/AI/models   # wherever you keep models
+# 1) the drafter (both paths) and the model you want
+hf download meta-models/Muse-Glimmer-1.5-30B-assistant --local-dir $M/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant
+hf download meta-models/Muse-Glimmer-1.5-30B-INT4 --revision a40eef960bfbb0afd41ced4ba1fc168f46d968bf \
+  --local-dir $M/llms/meta-models_Muse-Glimmer-1.5-30B-INT4
+#   or the refusal-free BF16 (then oQ8e it in oMLX's quantizer: level 8, enhanced):
+# hf download Blackfrost-Research/Muse-Glimmer-1.5-30B-DERISKED --revision 6161a64cebc788f653c3f2f06a8d487b6c1af7b7 \
+#   --local-dir $M/llms/Blackfrost-Research_Muse-Glimmer-1.5-30B-DERISKED
+
+# 2) check the download against the hub (any repo, pinned revision)
+python3 -I int4-audit/hf_verify.py meta-models/Muse-Glimmer-1.5-30B-INT4 a40eef960bfbb0afd41ced4ba1fc168f46d968bf \
+  $M/llms/meta-models_Muse-Glimmer-1.5-30B-INT4
+
+# 3) serve with Splash (OpenAI-compatible API on :8000; local only unless you add --host, see below)
+splash serve --model meta-models/Muse-Glimmer-1.5-30B \
+  --model-dir $M/llms/meta-models_Muse-Glimmer-1.5-30B-INT4 \
+  --draft-model $M/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant \
+  --language-only --offline --port 8000
+#   DERISKED: --model-dir …-DERISKED-oQ8e and add --sampling-default temperature=0.9
+```
+
+`--model meta-models/Muse-Glimmer-1.5-30B` picks Splash's Glimmer family even with a local `--model-dir`.
+Watch Splash's per-request lines: `tok/cycle` around 4–6 on code means the drafter is doing its job.
+
+### Shell function (`~/.zshrc`)
+
+```zsh
+# usage: glimmer [--low|--medium|--high|--xhigh] [extra splash serve args]
+unalias glimmer 2>/dev/null          # zsh expands an old alias of the same name inside "name() {"
+function glimmer {                   # the "function" keyword is alias-proof
+  local effort=()
+  case "$1" in
+    --low|--medium|--high|--xhigh) effort=(--default-reasoning-effort "${1#--}"); shift ;;
+  esac
+  if lsof -tiTCP:8000 -sTCP:LISTEN >/dev/null; then echo "port 8000 is busy"; return 1; fi
+  splash serve --model meta-models/Muse-Glimmer-1.5-30B \
+    --model-dir ~/AI/models/llms/meta-models_Muse-Glimmer-1.5-30B-INT4 \
+    --draft-model ~/AI/models/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant \
+    --language-only --offline --port 8000 "${effort[@]}" "$@"
+}
+```
+
+- **Reasoning effort:** Glimmer's template defaults to `xhigh` when a client sends none (many agents don't);
+  `--default-reasoning-effort` sets that default. Glimmer accepts only low, medium, high and xhigh.
+- **Remote clients:** add `--host 0.0.0.0 --api-key "$YOUR_KEY"` (never expose it without a key), plus
+  `--allowed-host "$(hostname -s).local"` to reach it by name. Reusing an existing server's port and key
+  (e.g. oMLX's 8000) means clients need no change; only one server can hold the port.
+- **Vision:** drop `--language-only` for image and video input (more memory).
+- **Don't name a zsh variable `path`:** it is zsh's `$PATH` array.
 
 ## Gotchas
 
