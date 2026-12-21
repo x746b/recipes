@@ -1,0 +1,37 @@
+# Copy to bench.conf and edit. bench.sh sources this file (bash syntax).
+# Example filled in for Muse Glimmer 1.5 30B oQ8e (2026-12-21); replace for a new model.
+
+# --- what to measure -------------------------------------------------------------------------
+PP="1024,4096,8192,16384,32768"   # prompt lengths for the single-request tests
+BATCH="2,4"                       # batch sizes (each request pp1024); "" to skip
+REPEAT=3                          # runs per single test (median is reported)
+PROFILE=code_python               # corpus: code_python, code_mixed, novel_en, novel_ja, novel_ko
+EXTRA='{"reasoning_effort":"low"}'   # extra request JSON; temperature 0 is set by the harness itself
+
+# --- oMLX (./bench.sh omlx) --------------------------------------------------------------------
+OMLX_URL=http://127.0.0.1:8000
+OMLX_ID=meta-models_Muse-Glimmer-1.5-30B-oQ8e       # oMLX model ID = bare folder name
+# Per-model settings applied through the admin API before the run (partial JSON; empty = leave as is).
+# The previous file is backed up to ~/.omlx/model_settings.json.bak-<time>-bench first.
+OMLX_SETTINGS='{
+  "dflash_enabled": true,
+  "dflash_draft_model": "/Users/xtk/AI/models/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant",
+  "dflash_draft_quant_enabled": false,
+  "dflash_verify_mode": "dflash",
+  "dflash_block_size": 16,
+  "turboquant_kv_enabled": true, "turboquant_kv_scheme": "affine8", "turboquant_kv_bits": 8
+}'
+
+# --- Splash (./bench.sh splash) ------------------------------------------------------------------
+SPLASH_PORT=8001
+SPLASH_MODEL=meta-models/Muse-Glimmer-1.5-30B      # Hub ID: picks Splash's model family
+SPLASH_ARGS=(--model-dir /Users/xtk/AI/models/llms/meta-models_Muse-Glimmer-1.5-30B-oQ8e
+             --draft-model /Users/xtk/AI/models/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant
+             --offline --no-webui)                 # add e.g. --kv-format bf16 for a variant
+SPLASH_DRAFT_BLOCK=16                              # drafter's dflash_config.block_size, for tokens/cycle
+
+# --- any other OpenAI-compatible server (./bench.sh url) ----------------------------------------
+URL_BASE=http://127.0.0.1:18080
+URL_MODEL=some-model
+URL_PID=                                           # server PID for peak memory (optional)
+URL_API_KEY_ENV=                                   # name of the env var holding its API key (optional)

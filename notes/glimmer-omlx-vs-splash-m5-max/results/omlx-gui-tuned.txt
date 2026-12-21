@@ -1,0 +1,25 @@
+oMLX - LLM inference, optimized for your Mac
+https://github.com/jundot/omlx
+Benchmark Model: meta-models_Muse-Glimmer-1.5-30B-oQ8e
+Engine: Auto
+Context: Code (Python)
+Acceleration flags: DFlash (meta-models_Muse-Glimmer-1.5-30B-assistant), Affine8 KV 8-bit
+Settings: final tuned (see ../README.md), 2026-12-21, oMLX 0.8.7 in-process admin benchmark
+================================================================================
+
+Single Request Results
+--------------------------------------------------------------------------------
+Test                                TTFT(ms)    TPOT(ms)        PP TPS        TG TPS      E2E(s)    Throughput    Peak MLX
+PP1024/TG128                           990.4       23.06  1033.9 tok/s    43.7 tok/s       3.921   293.8 tok/s    38.22 GB
+PP4096/TG128                          3939.3       25.93  1039.8 tok/s    38.9 tok/s       7.236   583.8 tok/s    38.64 GB
+PP8192/TG128                          9029.7       12.91   907.2 tok/s    78.1 tok/s      10.671   779.7 tok/s    38.67 GB
+PP16384/TG128                        18810.8       11.69   871.0 tok/s    86.2 tok/s      20.297   813.5 tok/s    38.75 GB
+PP32768/TG128                        39544.3       22.27   828.6 tok/s    45.3 tok/s      42.375   776.3 tok/s    38.86 GB
+
+Continuous Batching
+PP1024 / TG128
+--------------------------------------------------------------------------------
+Batch           TG TPS   Speedup        PP TPS    PP TPS/req    TTFT(ms)      E2E(s)
+1x          43.7 tok/s     1.00x  1033.9 tok/s  1033.9 tok/s       990.4       3.921
+2x          34.7 tok/s     0.79x   850.6 tok/s   425.3 tok/s      2300.5       9.699
+4x          62.9 tok/s     1.44x   818.8 tok/s   204.7 tok/s      4851.8      12.988
