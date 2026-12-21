@@ -10,17 +10,20 @@
 #   ./bench.sh url    [label]     # any other OpenAI-compatible server (URL_BASE, URL_MODEL)
 #   ./bench.sh compare [label...] # side-by-side tables (default: every results/*.json)
 #
-# Env overrides any bench.conf value for one run, e.g.  PP=1024,8192 REPEAT=1 BATCH= ./bench.sh omlx quick
+# Env overrides PP, BATCH, REPEAT, OMLX_ID, OMLX_SETTINGS for one run, e.g.  PP=1024,8192 REPEAT=1 BATCH= ./bench.sh omlx quick
 set -euo pipefail
 cd "$(dirname "$0")"
 
 [[ -f bench.conf ]] || { echo "no bench.conf: cp bench.conf.example bench.conf and edit it"; exit 1; }
 # shellcheck source=/dev/null
 _env_pp=${PP-__unset}; _env_batch=${BATCH-__unset}; _env_repeat=${REPEAT-__unset}
+_env_id=${OMLX_ID-__unset}; _env_set=${OMLX_SETTINGS-__unset}
 source bench.conf
 [[ $_env_pp != __unset ]] && PP=$_env_pp
 [[ $_env_batch != __unset ]] && BATCH=$_env_batch
 [[ $_env_repeat != __unset ]] && REPEAT=$_env_repeat
+[[ $_env_id != __unset ]] && OMLX_ID=$_env_id
+[[ $_env_set != __unset ]] && OMLX_SETTINGS=$_env_set
 
 PY=/opt/homebrew/opt/omlx/libexec/bin/python3     # oMLX's Python has httpx + pydantic for the harness
 LOG=~/.omlx/logs/server.log

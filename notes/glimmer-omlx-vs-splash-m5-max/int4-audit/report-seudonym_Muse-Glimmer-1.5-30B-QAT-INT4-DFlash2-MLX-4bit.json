@@ -1,0 +1,651 @@
+{
+ "official": "/Users/xtk/AI/models/llms/meta-models_Muse-Glimmer-1.5-30B-INT4-assistant",
+ "repack": "/Users/xtk/AI/models/seudonym_Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit",
+ "modules": {
+  "fc": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "fc",
+   "shape": [
+    6656,
+    33280
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.21880845725536346,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.00754051748663187
+  },
+  "layers.0.mlp.down_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.0.mlp.down_proj",
+   "shape": [
+    6656,
+    19968
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.2533717453479767,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006619749590754509
+  },
+  "layers.0.mlp.gate_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.0.mlp.gate_proj",
+   "shape": [
+    19968,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.256193071603775,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006665843538939953
+  },
+  "layers.0.mlp.up_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.0.mlp.up_proj",
+   "shape": [
+    19968,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.25565066933631897,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006566957104951143
+  },
+  "layers.0.self_attn.k_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.0.self_attn.k_proj",
+   "shape": [
+    1024,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.23306657373905182,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.0074284859001636505
+  },
+  "layers.0.self_attn.o_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.0.self_attn.o_proj",
+   "shape": [
+    6656,
+    4096
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.24574951827526093,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006841296795755625
+  },
+  "layers.0.self_attn.q_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.0.self_attn.q_proj",
+   "shape": [
+    4096,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.23875054717063904,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.007264476269483566
+  },
+  "layers.0.self_attn.v_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.0.self_attn.v_proj",
+   "shape": [
+    1024,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.24480071663856506,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006783375516533852
+  },
+  "layers.1.mlp.down_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.1.mlp.down_proj",
+   "shape": [
+    6656,
+    19968
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.25213828682899475,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006726143416017294
+  },
+  "layers.1.mlp.gate_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.1.mlp.gate_proj",
+   "shape": [
+    19968,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.2538815140724182,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006714914459735155
+  },
+  "layers.1.mlp.up_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.1.mlp.up_proj",
+   "shape": [
+    19968,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.25421059131622314,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006652086041867733
+  },
+  "layers.1.self_attn.k_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.1.self_attn.k_proj",
+   "shape": [
+    1024,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.2429366558790207,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.0070792436599731445
+  },
+  "layers.1.self_attn.o_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.1.self_attn.o_proj",
+   "shape": [
+    6656,
+    4096
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.2434936761856079,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006952514406293631
+  },
+  "layers.1.self_attn.q_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.1.self_attn.q_proj",
+   "shape": [
+    4096,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.23873025178909302,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.007294695358723402
+  },
+  "layers.1.self_attn.v_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.1.self_attn.v_proj",
+   "shape": [
+    1024,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.2498488873243332,
+   "max_diff_steps": 0.12075471878051758,
+   "rel_err": 0.006772585678845644
+  },
+  "layers.2.mlp.down_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.2.mlp.down_proj",
+   "shape": [
+    6656,
+    19968
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.24933533370494843,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006906045135110617
+  },
+  "layers.2.mlp.gate_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.2.mlp.gate_proj",
+   "shape": [
+    19968,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.24992361664772034,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006839057430624962
+  },
+  "layers.2.mlp.up_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.2.mlp.up_proj",
+   "shape": [
+    19968,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.2511404752731323,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006807521916925907
+  },
+  "layers.2.self_attn.k_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.2.self_attn.k_proj",
+   "shape": [
+    1024,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.23787058889865875,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.007268005982041359
+  },
+  "layers.2.self_attn.o_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.2.self_attn.o_proj",
+   "shape": [
+    6656,
+    4096
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.24249517917633057,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.007042283657938242
+  },
+  "layers.2.self_attn.q_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.2.self_attn.q_proj",
+   "shape": [
+    4096,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.23247767984867096,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.007500003091990948
+  },
+  "layers.2.self_attn.v_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.2.self_attn.v_proj",
+   "shape": [
+    1024,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.24967825412750244,
+   "max_diff_steps": 0.12167300283908844,
+   "rel_err": 0.006725767161697149
+  },
+  "layers.3.mlp.down_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.3.mlp.down_proj",
+   "shape": [
+    6656,
+    19968
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.24259021878242493,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.007208515889942646
+  },
+  "layers.3.mlp.gate_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.3.mlp.gate_proj",
+   "shape": [
+    19968,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.24427787959575653,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.007017302792519331
+  },
+  "layers.3.mlp.up_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.3.mlp.up_proj",
+   "shape": [
+    19968,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.24746480584144592,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006969087291508913
+  },
+  "layers.3.self_attn.k_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.3.self_attn.k_proj",
+   "shape": [
+    1024,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.23437559604644775,
+   "max_diff_steps": 0.12167300283908844,
+   "rel_err": 0.0073875137604773045
+  },
+  "layers.3.self_attn.o_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.3.self_attn.o_proj",
+   "shape": [
+    6656,
+    4096
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.23822826147079468,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.007235767785459757
+  },
+  "layers.3.self_attn.q_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.3.self_attn.q_proj",
+   "shape": [
+    4096,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.22441813349723816,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.007736273109912872
+  },
+  "layers.3.self_attn.v_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.3.self_attn.v_proj",
+   "shape": [
+    1024,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.25365009903907776,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.0069351582787930965
+  },
+  "layers.4.mlp.down_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.4.mlp.down_proj",
+   "shape": [
+    6656,
+    19968
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.2416672259569168,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006914203520864248
+  },
+  "layers.4.mlp.gate_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.4.mlp.gate_proj",
+   "shape": [
+    19968,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.24603122472763062,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006922857370227575
+  },
+  "layers.4.mlp.up_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.4.mlp.up_proj",
+   "shape": [
+    19968,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.248402401804924,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.006991850212216377
+  },
+  "layers.4.self_attn.k_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.4.self_attn.k_proj",
+   "shape": [
+    1024,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.2213246375322342,
+   "max_diff_steps": 0.12260536104440689,
+   "rel_err": 0.00788088608533144
+  },
+  "layers.4.self_attn.o_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.4.self_attn.o_proj",
+   "shape": [
+    6656,
+    4096
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.23247301578521729,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.007437601685523987
+  },
+  "layers.4.self_attn.q_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.4.self_attn.q_proj",
+   "shape": [
+    4096,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.21223707497119904,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.008207229897379875
+  },
+  "layers.4.self_attn.v_proj": {
+   "kind": "lm",
+   "status": "ok",
+   "repack_name": "layers.4.self_attn.v_proj",
+   "shape": [
+    1024,
+    6656
+   ],
+   "repack_group": 64,
+   "bits": 4,
+   "codes_identical": true,
+   "row_order": "same",
+   "equal": 0.22000284492969513,
+   "max_diff_steps": 0.12451361864805222,
+   "rel_err": 0.00809436198323965
+  }
+ },
+ "plain": {
+  "candidate_selector.hidden_projection.weight": "identical",
+  "candidate_selector.predecessor_codebook": "MISSING_IN_REPACK",
+  "candidate_selector.successor_codebook": "MISSING_IN_REPACK",
+  "hidden_norm.weight": "identical",
+  "layers.0.attention_conv.base_kernel": "identical",
+  "layers.0.attention_conv.kernel_projection.weight": "identical",
+  "layers.0.input_layernorm.weight": "identical",
+  "layers.0.mlp_conv.base_kernel": "identical",
+  "layers.0.mlp_conv.kernel_projection.weight": "identical",
+  "layers.0.post_attention_layernorm.weight": "identical",
+  "layers.0.self_attn.k_norm.weight": "identical",
+  "layers.0.self_attn.q_norm.weight": "identical",
+  "layers.1.attention_conv.base_kernel": "identical",
+  "layers.1.attention_conv.kernel_projection.weight": "identical",
+  "layers.1.input_layernorm.weight": "identical",
+  "layers.1.mlp_conv.base_kernel": "identical",
+  "layers.1.mlp_conv.kernel_projection.weight": "identical",
+  "layers.1.post_attention_layernorm.weight": "identical",
+  "layers.1.self_attn.k_norm.weight": "identical",
+  "layers.1.self_attn.q_norm.weight": "identical",
+  "layers.2.attention_conv.base_kernel": "identical",
+  "layers.2.attention_conv.kernel_projection.weight": "identical",
+  "layers.2.input_layernorm.weight": "identical",
+  "layers.2.mlp_conv.base_kernel": "identical",
+  "layers.2.mlp_conv.kernel_projection.weight": "identical",
+  "layers.2.post_attention_layernorm.weight": "identical",
+  "layers.2.self_attn.k_norm.weight": "identical",
+  "layers.2.self_attn.q_norm.weight": "identical",
+  "layers.3.attention_conv.base_kernel": "identical",
+  "layers.3.attention_conv.kernel_projection.weight": "identical",
+  "layers.3.input_layernorm.weight": "identical",
+  "layers.3.mlp_conv.base_kernel": "identical",
+  "layers.3.mlp_conv.kernel_projection.weight": "identical",
+  "layers.3.post_attention_layernorm.weight": "identical",
+  "layers.3.self_attn.k_norm.weight": "identical",
+  "layers.3.self_attn.q_norm.weight": "identical",
+  "layers.4.attention_conv.base_kernel": "identical",
+  "layers.4.attention_conv.kernel_projection.weight": "identical",
+  "layers.4.input_layernorm.weight": "identical",
+  "layers.4.mlp_conv.base_kernel": "identical",
+  "layers.4.mlp_conv.kernel_projection.weight": "identical",
+  "layers.4.post_attention_layernorm.weight": "identical",
+  "layers.4.self_attn.k_norm.weight": "identical",
+  "layers.4.self_attn.q_norm.weight": "identical",
+  "norm.weight": "identical"
+ },
+ "extra_in_repack": [
+  "candidate_selector.predecessor_codebook.weight",
+  "candidate_selector.successor_codebook.weight"
+ ],
+ "summary": {
+  "quantized_modules": {
+   "ok": 36
+  },
+  "codes_identical": 36,
+  "row_orders": {
+   "same": 36
+  },
+  "min_equal_share": 0.21223707497119904,
+  "max_diff_steps": 0.12451361864805222,
+  "max_rel_err": 0.008207229897379875,
+  "plain_tensors": {
+   "identical": 43,
+   "MISSING_IN_REPACK": 2
+  },
+  "extra_in_repack": 2,
+  "seconds": 10
+ }
+}

@@ -1,0 +1,30 @@
+Static scan of /Users/xtk/AI/models/seudonym_Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit
+  1 shards, 1.9 GB; results -> /Users/xtk/AI/recipes/scripts/results/20261221-162224-static-repack-drafter
+  checks: sha256 vs hf etag (background threads) | header/offset structure | NaN/Inf + stats | low16 zero share (BF16-upcast detection) | low-byte histogram | magic signatures in low bits
+
+== model.safetensors (1.9 GB): header 16475 B, 153 tensors, __metadata__={'format': 'mlx'}, structure OK
+[0m00s] scan 0.0 GB/1.9 GB (0%, 31 MB/s, ETA 1m00s) | hash 0% | 1/153 layers.1.self_attn.k_proj.biases [BF16] | findings 0
+[0m00s] scan 1.9 GB/1.9 GB (100%, 5678 MB/s, ETA 0m00s) | hash 0% | 153/153 layers.4.self_attn.k_norm.weight [BF16] | findings 0
+
+== index.json weight_map vs shard contents
+== low-byte outlier analysis across FP32 tensors
+# Static scan: repack-drafter
+
+- dir: `/Users/xtk/AI/models/seudonym_Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit`
+- time: 0.3 s
+
+## Shards
+- model.safetensors: 153 tensors, 1870223971 B, sha256 n/a, metadata {'format': 'mlx'}, issues 0
+
+## Tensor kinds
+- BF16: 117 tensors, 296,127,744 params
+- U32: 36 tensors, 1,277,952,000 params
+
+## Findings (0)
+- none
+
+## Magic signature hits (0)
+
+## Low-byte outliers, |robust z| > 8 (0)
+
+written: /Users/xtk/AI/recipes/scripts/results/20261221-162224-static-repack-drafter

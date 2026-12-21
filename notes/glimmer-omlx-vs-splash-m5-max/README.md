@@ -1,4 +1,4 @@
-# Field note: tuning oMLX for Muse Glimmer 1.5 30B oQ8e, using Splash as the yardstick (M5 Max)
+# Field note: Muse Glimmer 1.5 30B on M5 Max, oMLX vs Splash (oQ8e and official INT4)
 
 MacBook Pro M5 Max 128 GB · oMLX 0.8.7 · Splash 1.9.0 · 2026-12-21
 
@@ -9,9 +9,16 @@ MacBook Pro M5 Max 128 GB · oMLX 0.8.7 · Splash 1.9.0 · 2026-12-21
 > code continuation went from 56.5 to 78.1 tok/s at 8K in oMLX's GUI benchmark. In real agentic coding
 > (mycli) the tuned oMLX runs at 25–34 tok/s for text replies and 39–65 tok/s for tool calls.
 >
+> **Splash + Meta's official INT4 QAD checkpoint** (served as-is, same BF16 drafter): **64–72 tok/s**
+> decode at 1K–32K, 2.1–2.7× stock oMLX on the oQ8e, in 21.5 GiB. Meta states a 2.0% average accuracy
+> loss for INT4 vs BF16.
+>
 > **Correction (2026-12-21):** an earlier version of this note claimed the tuning lifted chat decode at 8K
 > from 27 to 36 tok/s (+32%). That came from a single run; three repeats gave 25.0–25.9 tok/s.
 
+<p align="center">
+  <img src="cards/card-splash-combined.png" width="100%" alt="Muse Glimmer 1.5 30B on M5 Max: oMLX 0.8.7 on oQ8e vs Splash 1.9.0 on oQ8e and on Meta's official INT4; decode, batch, memory and an oMLX tune-up box" />
+</p>
 <p align="center">
   <img src="cards/card-omlx-vs-splash.png" width="100%" alt="Muse Glimmer 1.5 30B oQ8e: oMLX 0.8.7 stock vs Splash 1.9.0, prefill and decode by prompt length" />
 </p>
@@ -20,7 +27,8 @@ MacBook Pro M5 Max 128 GB · oMLX 0.8.7 · Splash 1.9.0 · 2026-12-21
   <img src="cards/card-final-setup.png" width="49%" alt="Final oMLX setup: decode speed by workload and settings to keep" />
 </p>
 
-Cards are rendered by [`cards/make_cards.py`](cards/make_cards.py) (Pillow only).
+Cards are rendered by [`cards/make_cards.py`](cards/make_cards.py) (Pillow only). Memory on the combined
+card: oMLX = peak MLX memory from its GUI benchmark, Splash = `splash_memory_peak_bytes` from `/metrics`.
 
 ## oMLX settings in use
 
@@ -84,6 +92,47 @@ Why Splash is faster (1.5 × 1.2 ≈ 1.8):
 3. **Prefill ~1.2×:** Splash puts part of each FFN on the Neural Engine (its calibration: 11.0 vs 13.7 ms
    per 1,024-row layer).
 4. **Batches:** oMLX drafts single requests only for Glimmer; Splash keeps drafting in batches.
+
+### Splash on Meta's official INT4 (HTTP harness, median of 3)
+
+`meta-models/Muse-Glimmer-1.5-30B-INT4@a40eef9` (16 GB, QAD-trained W4A8, packed `fractional_q4`,
+group 256; SHA-256 of every file checked against the hub). Splash 1.9.0 reads it as-is:
+
+```sh
+splash serve --model meta-models/Muse-Glimmer-1.5-30B \
+  --model-dir ~/AI/models/llms/meta-models_Muse-Glimmer-1.5-30B-INT4 \
+  --draft-model ~/AI/models/drafters/meta-models_Muse-Glimmer-1.5-30B-assistant --offline
+```
+
+The drafter stays the BF16 `-assistant`: Splash loads drafts only from BF16 tensors and quantizes them
+itself, so Meta's `-INT4-assistant` isn't used. Raw: [`results/run3-splash-int4.json`](results/run3-splash-int4.json),
+[`results/run3-splash-int4-stats.txt`](results/run3-splash-int4-stats.txt).
+
+| Prompt | Splash oQ8e TG | **Splash INT4 TG** | INT4 PP | vs Splash oQ8e | vs stock oMLX oQ8e |
+|---|---:|---:|---:|---:|---:|
+| 1K | 58.8 | **71.8** | 1,055 | 1.22× | 2.2× |
+| 4K | 51.0 | **70.4** | 1,058 | 1.38× | 2.1× |
+| 8K | 50.5 | **69.6** | 1,067 | 1.38× | 2.6× |
+| 16K | 46.9 | **67.0** | 1,021 | 1.43× | 2.7× |
+| 32K | 44.4 | **63.6** | 992 | 1.43× | 2.6× |
+| 2× batch (total) | 76.3 | **100.4** | | 1.32× | 3.1× |
+| 4× batch (total) | 91.8 | **107.9** | | 1.18× | 2.1× |
+
+| Decode, chat | Splash oQ8e | Splash INT4 |
+|---|---:|---:|
+| tokens per cycle | 3.83 | **4.78** |
+| ms per cycle | 68.4 | **62.9** |
+| peak Metal memory | 36.6 GiB | **21.5 GiB** |
+
+Half the weight bytes doesn't halve the cycle: verifying 16 rows at once is partly compute-bound, so a
+cycle only got 8% shorter. Most of the gain is acceptance (4.78 vs 3.83 tokens per cycle with the same
+drafter). Prefill is compute-bound and doesn't change. Splash ran the INT4 with the same int8 KV cache
+and BF16 activations as the oQ8e run (its log: `KV cache int8`, `activations bf16`), so the QAD scheme's
+INT8 activations and 4-bit global KV are not used; the gain growing with context is observed, not explained.
+
+oMLX 0.8.7 on the same INT4 weights (the MLX repack below, same BF16 drafter, runs stopped part-way):
+27–46 tok/s at 1–8K, stock or tuned. About +15–25% over oMLX on the oQ8e, still ~2× behind Splash on
+identical weights: 2.4 vs 4.8 tokens per cycle (tuned run), at 74 vs 63 ms.
 
 ### oMLX tuning: chat replies (HTTP harness)
 
@@ -160,6 +209,26 @@ Before tuning (DFlash only, adaptive verification, BF16 KV), the same benchmark 
 
 The BF16 release with the same drafter: 32 tok/s on a short code prompt (oQ8e: 58), ~62 GB loaded.
 
+## INT4 MLX repack x-ray
+
+oMLX 0.8.7 can't load Meta's packed INT4 (no PR for it; oMLX's Splash engine can, from `main`, PR #6681).
+The oMLX path is a third-party MLX repack, `seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit@08e9b81` and
+its drafter `…-QAT-INT4-DFlash2-MLX-4bit@dc2988f`, so it was checked against Meta's files before use with
+[`int4-audit/xray`](int4-audit/xray), written from Meta's `packed_quant_config.json` rather than the
+uploader's converter:
+
+| Check | Result |
+|---|---|
+| download integrity (SHA-256 vs hub) | all files match |
+| static scan ([`static_scan.py`](../../scripts/static_scan.py)) | clean: structure OK, no NaN/Inf, no payload signatures, no low-byte outliers |
+| custom code / remote code | none (`auto_map` absent); bundled converter uses only numpy, mlx and file I/O |
+| tokenizer, chat template, generation/processor config | byte-identical to Meta's |
+| quantization codes | identical in all 718 target and 36 drafter modules, same row order |
+| everything else | byte-identical (2 drafter codebooks only renamed with `.weight`) |
+| dequantized weights | scales/biases stored as BF16 instead of FP16: ≤⅛ quantization step on the language model, ≤1 step on the 100 vision int8 layers (−128·scale bias) |
+
+Verdict: faithful, safe to use; "lossless" is slightly overstated. Reports: [`int4-audit/`](int4-audit/).
+
 ## Gotchas
 
 - **The drafter is DFlash2, not MTP.** The checkpoint has no MTP head. The `-assistant` repo is a
@@ -170,6 +239,8 @@ The BF16 release with the same drafter: 32 tok/s on a short code prompt (oQ8e: 5
 - **`dflash_block_size: 16` still loads as `block=9`.** oMLX 0.8.7 caps verification at 8 drafts + 1.
 - **One run proves nothing for speculative decoding.** Each request starts with a random ID, so the model
   writes a different reply and acceptance swings by ±30%. Repeat at least 3× before believing a gain.
+- **Meta's INT4 is packed (`fractional_q4`, group 256).** Splash 1.9.0 reads it natively; oMLX 0.8.7's
+  own engine can't. Splash only takes BF16 drafters (it quantizes them itself).
 - **oMLX 0.8.7's Splash engine refuses Glimmer** (fixed on `main` by PR #6681).
   Splash's own registry lists it, and standalone `splash serve --model-dir … --draft-model …` serves the
   oQ8e fine.

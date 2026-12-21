@@ -1,0 +1,42 @@
+Static scan of /Users/xtk/AI/models/seudonym_Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
+  4 shards, 17.4 GB; results -> /Users/xtk/AI/recipes/scripts/results/20261221-162223-static-repack-target
+  checks: sha256 vs hf etag (background threads) | header/offset structure | NaN/Inf + stats | low16 zero share (BF16-upcast detection) | low-byte histogram | magic signatures in low bits
+
+== model-00001-of-00004.safetensors (5.9 GB): header 58317 B, 448 tensors, __metadata__={'format': 'mlx'}, structure OK
+[0m00s] scan 0.0 GB/17.4 GB (0%, 370 MB/s, ETA 0m46s) | hash 0% | 1/448 language_model.model.layers.11.mlp.down_proj.biases [BF16] | findings 0
+[0m00s] scan 5.9 GB/17.4 GB (34%, 18431 MB/s, ETA 0m00s) | hash 0% | 448/448 language_model.model.layers.22.post_attention_layernorm.weight [BF16] | findings 0
+
+== model-00002-of-00004.safetensors (5.8 GB): header 78232 B, 598 tensors, __metadata__={'format': 'mlx'}, structure OK
+[0m00s] scan 11.7 GB/17.4 GB (67%, 20916 MB/s, ETA 0m00s) | hash 0% | 598/598 language_model.model.layers.39.pre_feedforward_layernorm.weight [BF16] | findings 0
+
+== model-00003-of-00004.safetensors (4.0 GB): header 54401 B, 417 tensors, __metadata__={'format': 'mlx'}, structure OK
+[0m00s] scan 15.7 GB/17.4 GB (90%, 20537 MB/s, ETA 0m00s) | hash 0% | 417/417 language_model.model.norm.weight [BF16] | findings 0
+
+== model-00004-of-00004.safetensors (1.7 GB): header 158762 B, 1409 tensors, __metadata__={'format': 'mlx'}, structure OK
+[0m00s] scan 17.4 GB/17.4 GB (100%, 18215 MB/s, ETA 0m00s) | hash 0% | 1409/1409 vision_tower.layers.9.norm2.bias [BF16] | findings 0
+
+== index.json weight_map vs shard contents
+== low-byte outlier analysis across FP32 tensors
+# Static scan: repack-target
+
+- dir: `/Users/xtk/AI/models/seudonym_Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit`
+- time: 1.0 s
+
+## Shards
+- model-00001-of-00004.safetensors: 448 tensors, 5852812245 B, sha256 n/a, metadata {'format': 'mlx'}, issues 0
+- model-00002-of-00004.safetensors: 598 tensors, 5808543136 B, sha256 n/a, metadata {'format': 'mlx'}, issues 0
+- model-00003-of-00004.safetensors: 417 tensors, 4009149577 B, sha256 n/a, metadata {'format': 'mlx'}, issues 0
+- model-00004-of-00004.safetensors: 1409 tensors, 1705738290 B, sha256 n/a, metadata {'format': 'mlx'}, issues 0
+
+## Tensor kinds
+- BF16: 2154 tensors, 1,061,047,296 params
+- U32: 718 tensors, 15,253,798,912 params
+
+## Findings (0)
+- none
+
+## Magic signature hits (0)
+
+## Low-byte outliers, |robust z| > 8 (0)
+
+written: /Users/xtk/AI/recipes/scripts/results/20261221-162223-static-repack-target

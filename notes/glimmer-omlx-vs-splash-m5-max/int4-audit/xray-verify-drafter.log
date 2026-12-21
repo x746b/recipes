@@ -1,0 +1,19 @@
+{
+ "quantized_modules": {
+  "ok": 36
+ },
+ "codes_identical": 36,
+ "row_orders": {
+  "same": 36
+ },
+ "min_equal_share": 0.21223707497119904,
+ "max_diff_steps": 0.12451361864805222,
+ "max_rel_err": 0.008207229897379875,
+ "plain_tensors": {
+  "identical": 43,
+  "MISSING_IN_REPACK": 2
+ },
+ "extra_in_repack": 2,
+ "seconds": 10
+}
+report: /Users/xtk/AI/recipes/notes/glimmer-omlx-vs-splash-m5-max/int4-audit/report-seudonym_Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit.json

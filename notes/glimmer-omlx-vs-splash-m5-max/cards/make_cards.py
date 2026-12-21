@@ -23,6 +23,7 @@ TEXT2 = "#9c9c9c"
 MUTED = "#555555"  # non-highlighted bars (same entity, de-emphasised)
 OMLX = "#338ced"   # series 1
 SPLASH = "#e76624"  # series 2
+INT4 = "#00a888"    # series 3 (aqua, dark slot 3)
 FONT = "/System/Library/Fonts/HelveticaNeue.ttc"
 SOURCE = "github.com/x746b/recipes"
 MACHINE = "MacBook Pro M5 Max, 128 GB · oMLX 0.8.7 · Splash 1.9.0 · 2026-12-21"
@@ -263,7 +264,84 @@ def card_final():
     print("wrote card-final-setup.png")
 
 
+# --- card 4: combined, Splash's results (oMLX stock / Splash oQ8e / Splash INT4) -----------------
+def tri_panel(d, x0, y0, w, h, title, note, rows, series, unit, fmt, ratio=True):
+    """Three bars per row; optional ratio column = last series / first series."""
+    pad = panel_box(d, x0, y0, w, h, title, note)
+    top, tick = nice_max(max(max(s) for s in series))
+    label_w, ratio_w = 44 * S, (64 * S if ratio else 8 * S)
+    px0, px1 = x0 + pad + label_w, x0 + w - pad - ratio_w
+    py0, py1 = y0 + 86 * S, y0 + h - 40 * S
+    axis(d, px0, px1, py0, py1, top, tick, fmt, unit, px1 + ratio_w)
+    gh = (py1 - py0) / len(rows)
+    bh, gap = min(12 * S, gh * 0.24), 2 * S
+    cols = (OMLX, SPLASH, INT4)
+    for i, row in enumerate(rows):
+        cy = py0 + gh * (i + 0.5)
+        d.text((x0 + pad, cy - 8 * S), row, font=font(15, True), fill=TEXT2)
+        y = cy - (3 * bh + 2 * gap) / 2
+        for k in range(3):
+            bar(d, px0, y, px0 + (px1 - px0) * series[k][i] / top, bh, cols[k])
+            y += bh + gap
+        if ratio:
+            d.text((px1 + 14 * S, cy - 10 * S), f"{series[2][i] / series[0][i]:.1f}×", font=font(17, True), fill=TEXT)
+
+
+def card_combined():
+    img = Image.new("RGB", (W, H), SURFACE)
+    d = ImageDraw.Draw(img)
+    header(d, "Muse Glimmer 1.5 30B on M5 Max: Splash 1.9.0 delivers",
+           "Same HTTP chat harness, same DFlash2 drafter (BF16) · oMLX 0.8.7 vs Splash 1.9.0",
+           "2.6×", "faster decode at 8K: Splash + INT4 vs oMLX")
+    legend(d, [("oMLX 0.8.7 · oQ8e", OMLX), ("Splash 1.9.0 · oQ8e", SPLASH), ("Splash 1.9.0 · official INT4 QAD", INT4)],
+           "ratio = Splash INT4 ÷ oMLX")
+    m = 40 * S
+    py = 160 * S
+    ph = H - py - 78 * S
+    lw = int((W - 2 * m - 24 * S) * 0.56)
+    rw = W - 2 * m - 24 * S - lw
+    tri_panel(d, m, py, lw, ph, "Decode, single request", "tok/s · median of 3 · Splash verifies 16 drafts per cycle, oMLX 8 + 1",
+              CTX, [[32.2, 34.0, 26.7, 24.8, 24.0], [58.8, 51.0, 50.5, 46.9, 44.4], [71.8, 70.4, 69.6, 67.0, 63.6]],
+              "tok/s", lambda v: f"{v:.0f}")
+
+    # right column: batch + memory (small) and the oMLX tune-up box
+    xr = m + lw + 24 * S
+    top_h = int(ph * 0.62)
+    pad = panel_box(d, xr, py, rw, top_h, "Batch & memory", "total decode tok/s · peak GPU memory, GB")
+    groups = [("2× batch", [32.2, 76.3, 100.4], lambda v: f"{v:.0f}"),
+              ("4× batch", [51.8, 91.8, 107.9], lambda v: f"{v:.0f}"),
+              ("memory", [38.9, 39.3, 23.1], lambda v: f"{v:.0f} GB")]
+    gy0 = py + 80 * S
+    gh = (top_h - 92 * S) / len(groups)
+    for g, (name, vals, fmt) in enumerate(groups):
+        y = gy0 + gh * g
+        d.text((xr + pad, y + 14 * S), name, font=font(14, True), fill=TEXT2)
+        bx0, bx1 = xr + pad + 96 * S, xr + rw - pad - 66 * S
+        topv = max(vals) * 1.05
+        for k, (v, col) in enumerate(zip(vals, (OMLX, SPLASH, INT4))):
+            by = y + 4 * S + k * 14 * S
+            bar(d, bx0, by, bx0 + (bx1 - bx0) * v / topv, 11 * S, col)
+            d.text((bx1 + 8 * S, by - 3 * S), fmt(v), font=font(12, True), fill=TEXT)
+
+    ty = py + top_h + 16 * S
+    th = ph - top_h - 16 * S
+    pad = panel_box(d, xr, ty, rw, th, "On oMLX 0.8.7? Tune for code work", "per-model settings via the admin API")
+    tips = ["dflash_verify_mode: \"dflash\"  +  turboquant_kv_scheme: \"affine8\"",
+            "code continuation +38% at 8K (GUI bench, 1 run) · chat replies ±0",
+            "the 8+1 verify cap stays: the main gap to Splash"]
+    y = ty + 76 * S
+    for k, t in enumerate(tips):
+        d.text((xr + pad, y), t, font=font(14, k == 0), fill=TEXT if k == 0 else TEXT2)
+        y += 23 * S
+
+    footer(d, "INT4 = Meta's official QAD W4A8 checkpoint (Meta: −2.0% avg accuracy vs BF16), served by Splash as-is · "
+              "oQ8e = 8-bit oMLX quant of the BF16 release")
+    img.save(OUT / "card-splash-combined.png", optimize=True)
+    print("wrote card-splash-combined.png")
+
+
 if __name__ == "__main__":
     card_vs()
     card_tuning()
     card_final()
+    card_combined()

@@ -1,0 +1,32 @@
+[50/718] lm   model.language_model.layers.13.self_attn.v_proj: ok equal=0.205193 max_steps=0.1181
+[100/718] lm   model.language_model.layers.2.mlp.gate_proj: ok equal=0.211887 max_steps=0.1245
+[150/718] lm   model.language_model.layers.25.self_attn.gate_proj: ok equal=0.222702 max_steps=0.1245
+[200/718] lm   model.language_model.layers.30.self_attn.o_proj: ok equal=0.211791 max_steps=0.1245
+[250/718] lm   model.language_model.layers.36.self_attn.v_proj: ok equal=0.210143 max_steps=0.1217
+[300/718] lm   model.language_model.layers.42.mlp.gate_proj: ok equal=0.219441 max_steps=0.1245
+[350/718] lm   model.language_model.layers.48.self_attn.gate_proj: ok equal=0.231082 max_steps=0.1245
+[400/718] lm   model.language_model.layers.7.self_attn.o_proj: ok equal=0.209235 max_steps=0.1217
+[450/718] vis4 model.vision_tower.layers.13.attn.proj: ok equal=0.326946 max_steps=0.1245
+[500/718] vis8 model.vision_tower.layers.20.attn.v_proj: ok equal=0.773568 max_steps=0.9884
+[550/718] vis8 model.vision_tower.layers.28.mlp.fc2: ok equal=0.774890 max_steps=0.9884
+[600/718] vis4 model.vision_tower.layers.36.attn.proj: ok equal=0.330147 max_steps=0.1245
+[650/718] vis8 model.vision_tower.layers.43.attn.v_proj: ok equal=0.773883 max_steps=0.9884
+[700/718] vis8 model.vision_tower.layers.6.mlp.fc2: ok equal=0.796017 max_steps=0.9884
+{
+ "quantized_modules": {
+  "ok": 718
+ },
+ "codes_identical": 718,
+ "row_orders": {
+  "same": 718
+ },
+ "min_equal_share": 0.09980263561010361,
+ "max_diff_steps": 0.9884169697761536,
+ "max_rel_err": 0.01411591935902834,
+ "plain_tensors": {
+  "identical": 718
+ },
+ "extra_in_repack": 0,
+ "seconds": 113
+}
+report: /Users/xtk/AI/recipes/notes/glimmer-omlx-vs-splash-m5-max/int4-audit/report-seudonym_Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit.json

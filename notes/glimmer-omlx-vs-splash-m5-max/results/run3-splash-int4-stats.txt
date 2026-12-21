@@ -1,0 +1,1 @@
+Splash: 4.78 tokens/cycle, 62.9 ms/cycle (~563 cycles of 16), peak Metal memory 21.5 GiB
