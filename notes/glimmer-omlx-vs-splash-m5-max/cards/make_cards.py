@@ -149,56 +149,59 @@ def card_vs():
     print("wrote card-omlx-vs-splash.png")
 
 
-# --- card 2: tuning oMLX toward Splash -----------------------------------------------------------
+# --- card 2: what tuning oMLX does (and doesn't) ------------------------------------------------
 def card_tuning():
     img = Image.new("RGB", (W, H), SURFACE)
     d = ImageDraw.Draw(img)
-    header(d, "Tuning oMLX for Muse Glimmer 1.5 30B",
-           "Splash as the yardstick · oQ8e + DFlash2 drafter (BF16) · HTTP chat harness · one run per probe",
-           "+32%", "oMLX decode at 8K after tuning")
-    legend(d, [("final oMLX setup", OMLX), ("other probes", MUTED), ("Splash", SPLASH)])
+    header(d, "Tuning oMLX 0.8.7 for Muse Glimmer 1.5 30B",
+           "oQ8e + DFlash2 drafter (BF16) · tuned = full-block verification + affine8 KV cache",
+           "+38%", "code continuation at 8K (1 run) · chat replies ±0")
+    legend(d, [("oMLX stock", MUTED), ("oMLX tuned", OMLX), ("Splash", SPLASH)], "ratio = tuned ÷ stock")
     xl, xr, py, pw, ph = two_panels()
 
-    # left: probes, TG at 8K
-    probes = [("stock: adaptive, BF16 KV", 27.0, MUTED),
-              ("full verify, BF16 KV", 26.6, MUTED),
-              ("adaptive + affine8 KV", 26.5, MUTED),
-              ("full verify + affine8 KV", 35.7, OMLX),
-              ("Splash (int8 KV, 16-token verify)", 50.5, SPLASH)]
-    pad = panel_box(d, xl, py, pw, ph, "Decode at 8K, by setup", "tok/s · the KV cache only pays off with full verification")
-    top, tick = nice_max(max(p[1] for p in probes))
-    label_w, val_w = 232 * S, 58 * S
-    px0, px1 = xl + pad + label_w, xl + pw - pad - val_w
-    py0, py1 = py + 86 * S, py + ph - 40 * S
-    axis(d, px0, px1, py0, py1, top, tick, lambda v: f"{v:.0f}", "tok/s", px1 + val_w)
-    gh = (py1 - py0) / len(probes)
-    bh = min(22 * S, gh * 0.45)
-    for i, (name, v, col) in enumerate(probes):
-        cy = py0 + gh * (i + 0.5)
-        lf = font(14, col == OMLX)
-        d.text((xl + pad, cy - 9 * S), name, font=lf, fill=TEXT if col != MUTED else TEXT2)
-        bar(d, px0, cy - bh / 2, px0 + (px1 - px0) * v / top, bh, col)
-        d.text((px1 + 12 * S, cy - 10 * S), f"{v:.1f}", font=font(17, True), fill=TEXT)
+    # left: stock vs tuned by workload
+    rows = [("Chat reply, 8K", "HTTP harness, median of 3", 26.7, 25.8),
+            ("Code continuation, 8K", "oMLX GUI benchmark, 1 run", 56.5, 78.1),
+            ("Code continuation, 16K", "oMLX GUI benchmark, 1 run", 68.0, 86.2)]
+    pad = panel_box(d, xl, py, pw, ph, "Decode by workload", "tok/s · full verification pays off only when the drafter is mostly right")
+    top, tick = nice_max(max(max(r[2], r[3]) for r in rows))
+    ratio_w = 64 * S
+    px0, px1 = xl + pad, xl + pw - pad - ratio_w
+    py0, py1 = py + 92 * S, py + ph - 40 * S
+    axis(d, px0, px1, py0, py1, top, tick, lambda v: f"{v:.0f}", "tok/s", px1 + ratio_w)
+    gh = (py1 - py0) / len(rows)
+    bh, gap = 18 * S, 2 * S
+    for i, (name, note, a, b) in enumerate(rows):
+        y = py0 + gh * i + 8 * S
+        d.text((px0, y), name, font=font(15, True), fill=TEXT)
+        nx = px0 + d.textlength(name, font=font(15, True)) + 10 * S
+        d.text((nx, y + 2 * S), note, font=font(13), fill=TEXT2)
+        by = y + 30 * S
+        bar(d, px0, by, px0 + (px1 - px0) * a / top, bh, MUTED)
+        bar(d, px0, by + bh + gap, px0 + (px1 - px0) * b / top, bh, OMLX)
+        r = b / a
+        lbl = "±0" if abs(r - 1) < 0.05 else f"{r:.2f}×"
+        d.text((px1 + 14 * S, by + bh - 10 * S), lbl, font=font(17, True), fill=TEXT)
 
-    # right: tokens/cycle and ms/cycle, stock vs tuned vs Splash (two small charts, one axis each)
-    pad = panel_box(d, xr, py, pw, ph, "Why: decode cycles", "a cycle = draft + verify; more tokens per cycle, shorter cycles win")
-    sub = [("tokens per cycle (higher is better)", [("oMLX stock", 2.31, MUTED), ("oMLX tuned", 3.03, OMLX), ("Splash", 3.83, SPLASH)], lambda v: f"{v:.2f}"),
-           ("ms per cycle (lower is better)", [("oMLX stock", 81.9, MUTED), ("oMLX tuned", 86.8, OMLX), ("Splash", 68.4, SPLASH)], lambda v: f"{v:.0f} ms")]
+    # right: why, chat decode cycles (stock vs tuned vs Splash)
+    pad = panel_box(d, xr, py, pw, ph, "Why it doesn't help chat", "chat replies, HTTP harness · a cycle = draft + verify")
+    sub = [("tokens per cycle (higher is better)", [("oMLX stock", 2.31, MUTED), ("oMLX tuned", 2.29, OMLX), ("Splash", 3.83, SPLASH)], lambda v: f"{v:.2f}"),
+           ("ms per cycle (lower is better)", [("oMLX stock", 81.9, MUTED), ("oMLX tuned", 89.8, OMLX), ("Splash", 68.4, SPLASH)], lambda v: f"{v:.0f} ms")]
     sy0 = py + 92 * S
     sh = (py + ph - 30 * S - sy0) / 2
-    for k, (label, rows, fmt) in enumerate(sub):
+    for k, (label, srows, fmt) in enumerate(sub):
         y = sy0 + sh * k + (14 * S if k else 0)
         d.text((xr + pad, y), label, font=font(15, True), fill=TEXT2)
-        top = max(v for _, v, _ in rows) * 1.08
+        top = max(v for _, v, _ in srows) * 1.08
         bx0, bx1 = xr + pad + 110 * S, xr + pw - pad - 70 * S
-        rh = (sh - 40 * S) / len(rows)
-        for i, (name, v, col) in enumerate(rows):
+        rh = (sh - 40 * S) / len(srows)
+        for i, (name, v, col) in enumerate(srows):
             cy = y + 34 * S + rh * (i + 0.5)
             d.text((xr + pad, cy - 9 * S), name, font=font(14, col == OMLX), fill=TEXT if col != MUTED else TEXT2)
             bar(d, bx0, cy - 9 * S, bx0 + (bx1 - bx0) * v / top, 18 * S, col)
             d.text((bx1 + 10 * S, cy - 10 * S), fmt(v), font=font(16, True), fill=TEXT)
-    footer(d, "oMLX caps DFlash verification at 8 drafts + 1 (a constant in 0.8.7); Splash verifies the drafter's "
-              "full 16-token block · tuned = dflash_verify_mode \"dflash\" + affine8 KV")
+    footer(d, "On prose ~55% of drafts are accepted, so checking all 9 positions costs time without adding tokens · "
+              "oMLX caps verification at 8 drafts + 1; Splash checks 16")
     img.save(OUT / "card-omlx-tuning.png", optimize=True)
     print("wrote card-omlx-tuning.png")
 
@@ -240,7 +243,7 @@ def card_final():
     lines = [("dflash_enabled", "true"),
              ("dflash_draft_model", "…/drafters/Muse-Glimmer-1.5-30B-assistant"),
              ("dflash_draft_quant_enabled", "false   (BF16 drafter)"),
-             ("dflash_verify_mode", "\"dflash\"   (full block)"),
+             ("dflash_verify_mode", "\"dflash\"   (full block: helps code, not prose)"),
              ("turboquant_kv_scheme", "\"affine8\"   (8-bit KV)")]
     y = py + 100 * S
     for k, v in lines:

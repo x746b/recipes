@@ -1,0 +1,2 @@
+oMLX: 2.34 tokens/cycle, 88.9 ms/cycle, 56.5% of verified drafts accepted (359/635), 6 requests
+oMLX: 2.29 tokens/cycle, 89.8 ms/cycle, 55.5% of verified drafts accepted (213/384), 4 requests

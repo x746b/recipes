@@ -36,7 +36,7 @@ Shorter write-ups: engines, tools and claims tested on the same hardware.
 | Note | Topic | Highlights |
 |---|---|---|
 | [oxil vs oMLX on M5 Max](notes/oxil-vs-omlx-m5-max/) | [oxil](https://github.com/zach0028/oxil) v0.1.10 (Rust + Direct Metal 4) vs oMLX 0.8.7 | same models, oMLX's own benchmark extracted as an HTTP harness: oMLX 4.4× faster prefill on Mistral 5 Nano, 1.5× on Qwen4; which checkpoints load; HYPIC cache gotcha |
-| [Muse Glimmer: oMLX vs Splash](notes/glimmer-omlx-vs-splash-m5-max/) | Muse Glimmer 1.5 30B oQ8e + DFlash2 drafter, oMLX 0.8.7 vs [Splash](https://github.com/incoai/splash) 1.9.0 | Splash decodes ~1.8× faster (16-token vs 8+1 verify, int8 KV, Neural Engine prefill); final oMLX settings (full verify + affine8 KV); GUI benchmark vs chat vs agentic speeds |
+| [Muse Glimmer: oMLX vs Splash](notes/glimmer-omlx-vs-splash-m5-max/) | Muse Glimmer 1.5 30B oQ8e + DFlash2 drafter, oMLX 0.8.7 vs [Splash](https://github.com/incoai/splash) 1.9.0 | Splash decodes ~1.8× faster (16-token vs 8+1 verify, int8 KV, Neural Engine prefill); oMLX tuning (full verify + affine8 KV) helps code-heavy work, not chat replies; GUI benchmark vs chat vs agentic speeds |
 
 ## Layout
 

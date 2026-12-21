@@ -3,21 +3,26 @@
 MacBook Pro M5 Max 128 GB · oMLX 0.8.7 · Splash 1.9.0 · 2026-12-21
 
 > **Result:** with the same oQ8e checkpoint and the same DFlash2 drafter, Splash decoded ~1.8× faster
-> than stock oMLX settings on chat requests. Two oMLX settings (full-block verification and an 8-bit KV
-> cache) close part of that gap; the rest comes from limits built into oMLX 0.8.7. In real agentic
-> coding (mycli) the tuned oMLX runs at 25–34 tok/s for text replies and 39–65 tok/s for tool calls.
+> than oMLX 0.8.7 on chat requests. The gap comes from limits built into oMLX 0.8.7 (8+1 verify cap, no
+> drafting in batches). Two oMLX settings (full-block verification and an 8-bit KV cache) **don't** close
+> it on chat replies (repeated runs: no change); they help where the drafter is right most of the time:
+> code continuation went from 56.5 to 78.1 tok/s at 8K in oMLX's GUI benchmark. In real agentic coding
+> (mycli) the tuned oMLX runs at 25–34 tok/s for text replies and 39–65 tok/s for tool calls.
+>
+> **Correction (2026-12-21):** an earlier version of this note claimed the tuning lifted chat decode at 8K
+> from 27 to 36 tok/s (+32%). That came from a single run; three repeats gave 25.0–25.9 tok/s.
 
 <p align="center">
   <img src="cards/card-omlx-vs-splash.png" width="100%" alt="Muse Glimmer 1.5 30B oQ8e: oMLX 0.8.7 stock vs Splash 1.9.0, prefill and decode by prompt length" />
 </p>
 <p align="center">
-  <img src="cards/card-omlx-tuning.png" width="49%" alt="Tuning oMLX: decode at 8K by setup, tokens and ms per cycle vs Splash" />
+  <img src="cards/card-omlx-tuning.png" width="49%" alt="Tuning oMLX 0.8.7: helps code continuation (+38% at 8K, 1 run), not chat replies; tokens and ms per cycle vs Splash" />
   <img src="cards/card-final-setup.png" width="49%" alt="Final oMLX setup: decode speed by workload and settings to keep" />
 </p>
 
 Cards are rendered by [`cards/make_cards.py`](cards/make_cards.py) (Pillow only).
 
-## Final oMLX settings (keep these)
+## oMLX settings in use
 
 Model `meta-models_Muse-Glimmer-1.5-30B-oQ8e` (`~/AI/models/llms/`, 31 GB, plain affine 8-bit, group 64,
 made with oMLX's oQ8e from the BF16 release `meta-models/Muse-Glimmer-1.5-30B@4bc2b40`).
@@ -39,8 +44,12 @@ curl -X PUT http://localhost:8000/admin/api/models/meta-models_Muse-Glimmer-1.5-
 |---|---|
 | `dflash_*` via the API | the GUI can't select this drafter (see gotchas) |
 | `dflash_draft_quant_enabled: false` | the drafter costs ~2% of a cycle (1.8 of ~82 ms); 4-bit saves ~4 GB, not time, and risks acceptance |
-| `dflash_verify_mode: "dflash"` | verify the whole block instead of the adaptive subset: more tokens per cycle |
-| `affine8` KV cache | Splash's int8 KV counterpart; together with full verification it lifted 8K decode from 27 to 36 tok/s |
+| `dflash_verify_mode: "dflash"` | verify the whole 9-position block every cycle instead of the adaptive subset. Pays off when most drafts are accepted (code, tool calls); costs ~8 ms per cycle when they aren't (prose) |
+| `affine8` KV cache | Splash's int8 KV counterpart: less KV to read per step |
+
+Together: GUI code continuation +38% at 8K and +27% at 16K (single runs); chat replies unchanged
+(25.8 vs 26.7 tok/s at 8K, median of 3 each). Kept because this machine mostly runs agentic coding.
+For a prose-heavy workload, oMLX's defaults (adaptive, BF16 KV) are marginally better.
 
 Loaded size: ~38 GB. Sampling stays at the release defaults (temperature 1.0, top_p 0.95, top_k 64).
 
@@ -76,16 +85,39 @@ Why Splash is faster (1.5 × 1.2 ≈ 1.8):
    per 1,024-row layer).
 4. **Batches:** oMLX drafts single requests only for Glimmer; Splash keeps drafting in batches.
 
-### oMLX tuning probes (HTTP harness, one run each)
+### oMLX tuning: chat replies (HTTP harness)
+
+Stock = adaptive verification, BF16 KV. Tuned = `dflash_verify_mode: "dflash"` + affine8 KV.
+Raw: [`results/run2-omlx-tuned.json`](results/run2-omlx-tuned.json),
+[`results/run2-omlx-tuned-8k.json`](results/run2-omlx-tuned-8k.json),
+[`results/run2-omlx-tuned-stats.txt`](results/run2-omlx-tuned-stats.txt).
+
+| Prompt | Stock TG (median of 3) | Tuned TG |
+|---|---:|---:|
+| 1K | 32.2 | 33.4 (1 run) |
+| 4K | 34.0 | 28.8 (1 run) |
+| 8K | 26.7 | **25.8** (median of 3: 25.9 / 25.0 / 25.8) |
+| 16K | 24.8 | 25.4 (1 run) |
+| 32K | 24.0 | 21.7 (1 run) |
+
+| Decode, chat | Stock | Tuned | Splash |
+|---|---:|---:|---:|
+| tokens per cycle | 2.31 | 2.29–2.34 | 3.83 |
+| ms per cycle | 81.9 | 88.9–89.8 | 68.4 |
+| drafts accepted | 59.5% | 55.5–56.5% | – |
+
+On prose the drafter is right only about half the time, so verifying all 9 positions adds cost without
+adding accepted tokens. The verify cap (8+1) is what separates oMLX from Splash here, and no setting
+changes it.
+
+Single-run probes (kept for the record; they misled me into the +32% claim):
 
 | oMLX setup | TG 1K | TG 8K | tokens/cycle | ms/cycle |
 |---|---:|---:|---:|---:|
 | adaptive, BF16 KV (stock) | 31.5 | 27.0 | 2.36 | 80.1 |
 | full verification, BF16 KV | 35.8 | 26.6 | 2.67 | 87.6 |
-| **full verification + affine8 KV** (final) | **36.3** | **35.7** | **3.03** | 86.8 |
+| full verification + affine8 KV | 36.3 | 35.7 | 3.03 | 86.8 |
 | adaptive + affine8 KV | 29.0 | 26.5 | 2.42 | 89.7 |
-
-The tuned full run was stopped part-way (fan noise); its first 9 runs were 23–38 tok/s TG, ~830–890 PP.
 
 ### oMLX GUI benchmark (in-process, best case for drafting)
 
@@ -136,7 +168,9 @@ The BF16 release with the same drafter: 32 tok/s on a short code prompt (oQ8e: 5
 - **The oMLX GUI hides this drafter.** Its DFlash dropdown lists only `muse_glimmer_assistant` types or
   names containing "dflash". The server supports it (`dflash_compatible: true`): set it via the API.
 - **`dflash_block_size: 16` still loads as `block=9`.** oMLX 0.8.7 caps verification at 8 drafts + 1.
-- **oMLX's Splash engine refuses Glimmer** (only Qwen3.8/3.6/3.5, Flint, Qwen4, Inkling-2-Mini).
+- **One run proves nothing for speculative decoding.** Each request starts with a random ID, so the model
+  writes a different reply and acceptance swings by ±30%. Repeat at least 3× before believing a gain.
+- **oMLX 0.8.7's Splash engine refuses Glimmer** (fixed on `main` by PR #6681).
   Splash's own registry lists it, and standalone `splash serve --model-dir … --draft-model …` serves the
   oQ8e fine.
 - **GUI benchmark ≠ chat.** The GUI feeds raw, repeated corpus tokens without a chat template, so the
