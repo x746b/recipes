@@ -7,6 +7,16 @@ MacBook Pro M5 Max 128 GB · oMLX 0.8.7 · Splash 1.9.0 · 2026-12-21
 > cache) close part of that gap; the rest comes from limits built into oMLX 0.8.7. In real agentic
 > coding (mycli) the tuned oMLX runs at 25–34 tok/s for text replies and 39–65 tok/s for tool calls.
 
+<p align="center">
+  <img src="cards/card-omlx-vs-splash.png" width="100%" alt="Muse Glimmer 1.5 30B oQ8e: oMLX 0.8.7 stock vs Splash 1.9.0, prefill and decode by prompt length" />
+</p>
+<p align="center">
+  <img src="cards/card-omlx-tuning.png" width="49%" alt="Tuning oMLX: decode at 8K by setup, tokens and ms per cycle vs Splash" />
+  <img src="cards/card-final-setup.png" width="49%" alt="Final oMLX setup: decode speed by workload and settings to keep" />
+</p>
+
+Cards are rendered by [`cards/make_cards.py`](cards/make_cards.py) (Pillow only).
+
 ## Final oMLX settings (keep these)
 
 Model `meta-models_Muse-Glimmer-1.5-30B-oQ8e` (`~/AI/models/llms/`, 31 GB, plain affine 8-bit, group 64,
