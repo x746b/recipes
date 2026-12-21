@@ -79,16 +79,35 @@ The tuned full run was stopped part-way (fan noise); its first 9 runs were 23–
 
 ### oMLX GUI benchmark (in-process, best case for drafting)
 
-[`results/omlx-gui-tuned.txt`](results/omlx-gui-tuned.txt), final settings:
+Final settings (acceleration flags: DFlash with `meta-models_Muse-Glimmer-1.5-30B-assistant`, Affine8 KV 8-bit),
+also in [`results/omlx-gui-tuned.txt`](results/omlx-gui-tuned.txt):
 
-| Prompt | PP | TG stock | TG tuned |
-|---|---:|---:|---:|
-| 1K | 1,034 | 38.5 | 43.7 |
-| 4K | 1,040 | 35.1 | 38.9 |
-| 8K | 907 | 56.5 | **78.1** |
-| 16K | 871 | 68.0 | **86.2** |
-| 32K | 829 | 46.7 | 45.3 |
-| 4× batch | | 64.3 | 62.9 |
+```
+Benchmark Model: meta-models_Muse-Glimmer-1.5-30B-oQ8e
+Engine: Auto
+Context: Code (Python)
+================================================================================
+
+Single Request Results
+--------------------------------------------------------------------------------
+Test                                TTFT(ms)    TPOT(ms)        PP TPS        TG TPS      E2E(s)    Throughput    Peak MLX
+PP1024/TG128                           990.4       23.06  1033.9 tok/s    43.7 tok/s       3.921   293.8 tok/s    38.22 GB
+PP4096/TG128                          3939.3       25.93  1039.8 tok/s    38.9 tok/s       7.236   583.8 tok/s    38.64 GB
+PP8192/TG128                          9029.7       12.91   907.2 tok/s    78.1 tok/s      10.671   779.7 tok/s    38.67 GB
+PP16384/TG128                        18810.8       11.69   871.0 tok/s    86.2 tok/s      20.297   813.5 tok/s    38.75 GB
+PP32768/TG128                        39544.3       22.27   828.6 tok/s    45.3 tok/s      42.375   776.3 tok/s    38.86 GB
+
+Continuous Batching
+PP1024 / TG128
+--------------------------------------------------------------------------------
+Batch           TG TPS   Speedup        PP TPS    PP TPS/req    TTFT(ms)      E2E(s)
+1x          43.7 tok/s     1.00x  1033.9 tok/s  1033.9 tok/s       990.4       3.921
+2x          34.7 tok/s     0.79x   850.6 tok/s   425.3 tok/s      2300.5       9.699
+4x          62.9 tok/s     1.44x   818.8 tok/s   204.7 tok/s      4851.8      12.988
+```
+
+Before tuning (DFlash only, adaptive verification, BF16 KV), the same benchmark gave TG 38.5 / 35.1 / 56.5 /
+68.0 / 46.7 tok/s at 1K / 4K / 8K / 16K / 32K and 35.0 / 64.3 tok/s at 2× / 4× batch.
 
 ### Real use (mycli, from `~/.omlx/logs/server.log`, tuned settings)
 
