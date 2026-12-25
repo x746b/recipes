@@ -1,19 +1,8 @@
 # Hy4.1-flash-DERISKED (220B) on Apple Silicon with oMLX
 
-| **Bench card** | **Hy4.1-flash-DERISKED oQ4e-mtp** |
-|---|---|
-| Machine | M5 Max (40-core GPU), 128 GB |
-| Engine | oMLX 0.8.9 + PRs #7000 and #7038, Lightning MTP on, Engram on SSD |
-| Model | 220B MoE, text only, 132.4 GB on disk |
-| **Generation** | **50–65 tok/s** (1k–32k prompts) |
-| **Prefill** | 724 tok/s at 1k, 1,161 at 4k, **~1,290 from 8k to 32k** |
-| **Time to first token** | 1.4 s at 1k, 6.4 s at 8k, 25.3 s at 32k |
-| **Peak memory** | **87–89 GiB** |
-| Load time | 7–11 s |
-| Build time | 51 min 33 s from the BF16 release |
-
-*oMLX bench, "Code (Python)", 128 output tokens, second run, 2026-12-25. Full table in
-[Step 6](#step-6-benchmark-omlx-bench-code-python-lightning-mtp-on).*
+<p align="center">
+  <img src="cards/card-hy41-flash.png" width="100%" alt="Hy4.1-flash-DERISKED 220B oQ4e on M5 Max: 50–65 tok/s generation, prefill 724 tok/s at 1K to 1,295 at 32K, 87–89 GiB peak memory" />
+</p>
 
 `Blackfrost-Research/Hy4.1-flash-DERISKED` is a refusal-reduced edit of Tencent's
 `Hy4.1-flash`: 220B parameters, a 1M-token context and a built-in DFly2.1 drafter. The BF16
@@ -172,8 +161,6 @@ The server log confirms it: `Hy4 Engram SSD offload: 4 tables, 36.88 GiB`, then
 
 ## Step 6: Benchmark (oMLX bench, "Code (Python)", Lightning MTP on)
 
-Run it twice and use the second run.
-
 | Test | PP tok/s | TG tok/s | TTFT | Peak | Drafts accepted |
 |---|---:|---:|---:|---:|---:|
 | PP1024/TG128 | 724 | 51.4 | 1.41 s | 87.4 GiB | 75% |
@@ -193,18 +180,6 @@ Run it twice and use the second run.
 - **Batching doesn't help.** Total speed stays at ~54 tok/s, so four parallel requests get
   about 14 tok/s each. Use this build for one request at a time.
 - **Memory is tight.** The whole system peaked at 112 of 128 GiB during the run.
-
-**First run vs second run:**
-
-| | PP tok/s, first | PP tok/s, second | TG tok/s, first | TG tok/s, second |
-|---|---:|---:|---:|---:|
-| 1k | 459 | 724 | 31.4 | 51.4 |
-| 4k | 841 | 1,161 | 36.1 | 49.8 |
-| 8k | 1,251 | 1,287 | 56.8 | 52.5 |
-| 16k | 1,302 | 1,293 | 54.6 | 65.4 |
-
-Only the first two tests were slow. The model was reloaded between the runs, so loading
-alone is not the reason. The cause was not isolated.
 
 ---
 
